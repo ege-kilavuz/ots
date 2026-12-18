@@ -1,13 +1,13 @@
-# ÖTS – Ödev Takip Sistemi
+# ÖTS - Ödev Takip Sistemi
 
-Günlük ödevlerini ve notlarını takip etmek, teslim tarihini kaçırmamak ve arkadaşlarınla ortak ödev eklemek için geliştirilmiş bir Flutter uygulaması.
+Günlük ödevlerini ve notlarını takip etmek, teslim tarihini kaçırmamak ve arkadaşlarınla ortak ödev eklemek için geliştirilmiş bir **Kotlin / Compose Multiplatform** uygulaması.
 
 Android telefon ve Windows bilgisayarda aynı kod tabanıyla çalışır.
 
 ## Özellikler
 
 - **Takvim görünümü:** Aylık takvimde ödevler renklerle işaretlenir; seçili günün ödevleri altta listelenir. Üstte "Bugün / Gecikmiş / 7 günde" özet kartları bulunur.
-- **Ödev ekleme:** Ders, teslim tarihi, not, isteğe bağlı fotoğraf ve isteğe bağlı soru–cevap eklenebilir. Soru–cevaplar ödev kartında kapalı durur, dokununca açılır.
+- **Ödev ekleme:** Ders, teslim tarihi, not, isteğe bağlı fotoğraf ve isteğe bağlı soru-cevap eklenebilir. Soru-cevaplar ödev kartında kapalı durur, dokununca açılır.
 - **Ödev listesi:** Gecikmiş, Bugün, Önümüzdeki 7 Gün, Daha Sonra ve Tamamlananlar bölümleri; Türkçe harf duyarlı olmayan arama.
 - **Hatırlatıcılar:** Her ödev için teslim tarihinden önce istediğin gün ve saatte yerel bildirim planlanır (varsayılan: 1 gün önce 19:00 ve teslim günü 09:00). Gecikmiş ödevler ve tamamlananlar için bildirim planlanmaz.
 - **Eşleşme (ortak ödev):** Arkadaşınla 6 karakterlik bir kodla aynı gruba katılırsın. "Eşleşme Ödevi Ekle" ile eklenen ödev gruptaki herkesin takvimine ve listesine düşer; yapılan düzenleme ve silmeler de eşitlenir. "Ödev Ekle" ile eklenenler sadece kendi cihazında kalır.
@@ -15,10 +15,13 @@ Android telefon ve Windows bilgisayarda aynı kod tabanıyla çalışır.
 
 ## Teknolojiler
 
-- Flutter (Dart 3) – Material 3 arayüz
-- `flutter_local_notifications` + `timezone` – yerel bildirimler
-- `image_picker` + `path_provider` – ödev fotoğrafı
-- `http` – Firebase REST API üzerinden eşleşme senkronizasyonu (Firebase Authentication anonim oturum + Cloud Firestore)
+- Kotlin 2.1 + Compose Multiplatform (Android ve Desktop/JVM) - Material 3 arayüz
+- kotlinx.serialization - JSON veri saklama ve senkronizasyon biçimi
+- OkHttp - Firebase REST API üzerinden eşleşme senkronizasyonu (Firebase Authentication anonim oturum + Cloud Firestore)
+- Android: AlarmManager + NotificationManager (yerel bildirimler), ActivityResult (galeri/kamera), FileProvider
+- Masaüstü: Swing/JFileChooser (fotoğraf seçimi), AWT panosu
+
+Tüm uygulama kodu `composeApp/src/jvmCommonMain` altındadır; platforma özel kısımlar (bildirim, fotoğraf seçici, giriş noktaları, pano) `androidMain` ve `desktopMain` altında ayrılmıştır.
 
 ## Eşleşme için Firebase kurulumu
 
@@ -46,19 +49,17 @@ Aynı `projectId` ve `apiKey` bilgilerini arkadaşın da kendi cihazında girer;
 
 ## Geliştirme
 
+Gradle 8.14.3 için JDK 21 gerekir (`gradle.properties` içindeki `org.gradle.java.home`). Android SDK yolu `local.properties` dosyasında (`sdk.dir=...`) belirtilir.
+
 ```bash
-flutter pub get
-flutter analyze
-flutter test
-flutter run            # bağlı cihazda çalıştır
-flutter build apk --release   # Android APK
-flutter build windows         # Windows uygulaması
+./gradlew :composeApp:compileKotlinDesktop   # masaüstü Kotlin derlemesi
+./gradlew :composeApp:desktopTest            # birim testleri
+./gradlew :composeApp:run                    # masaüstü uygulamasını çalıştır
+./gradlew :composeApp:assembleDebug          # Android hata ayıklama APK
+./gradlew :composeApp:assembleRelease        # Android sürüm APK
+./gradlew :composeApp:packageMsi             # Windows MSI kurulumu
 ```
 
 ## Veri saklama
 
 Ödevler ve fotoğraflar cihazın belge klasörü altında `ots_data/` içinde tutulur (Android: uygulamanın kendi veri klasörü, Windows: `Belgeler\ots_data`). Eşleşme ayarları aynı klasördeki `sync.json` dosyasındadır.
-
-## Sürüm
-
-1.0.0
