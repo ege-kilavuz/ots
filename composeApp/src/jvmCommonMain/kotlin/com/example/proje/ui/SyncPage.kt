@@ -83,6 +83,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.proje.platform.copyToClipboard
+import com.example.proje.service.AccountService
 import com.example.proje.service.SyncException
 import com.example.proje.service.SyncService
 import kotlinx.coroutines.CoroutineScope
@@ -95,7 +96,9 @@ import java.time.ZoneId
 @Composable
 fun SyncPage() {
     val sync = SyncService.instance
+    val account = AccountService.instance
     sync.version
+    account.version
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
@@ -178,6 +181,23 @@ fun SyncPage() {
         sync.lastErrorValue?.let { throw SyncException(it) }
     }, "Eşleşme güncellendi.")
 
+    fun signInAccount(email: String, password: String) = run({
+        account.signIn(email, password)
+    }, "Giriş yapıldı. Ödevlerin ve eşleşmen bulutla eşitleniyor.")
+
+    fun signUpAccount(email: String, password: String) = run({
+        account.signUp(email, password)
+    }, "Hesap oluşturuldu. Ödevlerin ve eşleşmen bulutla yedekleniyor.")
+
+    fun syncBackupNow() = run({
+        account.syncNow()
+        account.lastErrorValue?.let { throw SyncException(it) }
+    }, "Hesap yedeklendi.")
+
+    fun signOutAccount() = run({
+        account.signOut()
+    }, "Hesaptan çıkıldı. Yerel ödevlerin cihazında kaldı.")
+
     if (confirmLeave) {
         ConfirmDialog(
             title = "Eşleşmeden ayrıl?",
@@ -228,6 +248,15 @@ fun SyncPage() {
                     .verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 150.dp),
             ) {
+                AccountSection(
+                    account = account,
+                    busy = busy,
+                    onSignIn = { e, p -> signInAccount(e, p) },
+                    onSignUp = { e, p -> signUpAccount(e, p) },
+                    onSyncNow = { syncBackupNow() },
+                    onSignOut = { signOutAccount() },
+                )
+                Spacer(Modifier.height(14.dp))
                 if (!sync.isConfigured) {
                     SetupSection(
                         name = name,

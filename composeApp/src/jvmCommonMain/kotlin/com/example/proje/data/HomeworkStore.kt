@@ -16,6 +16,8 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.Instant
 import java.time.LocalDate
 
@@ -34,6 +36,16 @@ class HomeworkStore private constructor() {
 
     /** Yerel bir değişiklik olduğunda çağrılır (eşleşme servisi bunu kullanır). */
     var onLocalMutation: (() -> Unit)? = null
+
+    private val extraMutationListeners = ArrayList<() -> Unit>()
+
+    /** Ek dinleyiciler (hesap yedekleme servisi gibi) için yerel değişiklik aboneliği. */
+    fun addOnLocalMutation(listener: () -> Unit) {
+        extraMutationListeners.add(listener)
+    }
+
+    /** Silinen herhangi bir ödev için çağrılır (hesap yedeğinde silme kaydı tutmak için). */
+    var onHomeworkDeleted: ((Homework) -> Unit)? = null
 
     /** Silinen ödev eşleşme ödeviyse çağrılır. */
     var onGroupHomeworkDeleted: ((Homework) -> Unit)? = null
@@ -55,7 +67,16 @@ class HomeworkStore private constructor() {
         } catch (_: Exception) {
         }
         onLocalMutation?.invoke()
+        for (listener in extraMutationListeners) {
+            try {
+                listener()
+            } catch (e: Exception) {
+                println("ÖTS: Değişiklik dinleyicisi hata verdi: $e")
+            }
+        }
     }
+
+    private val backupFile: File get() = File(AppPaths.root, "homeworks.bak.json")
 
     private fun persist() {
         try {
@@ -63,10 +84,42 @@ class HomeworkStore private constructor() {
             val data = buildJsonObject {
                 put("version", 1)
                 put("homeworks", buildJsonArray { items.forEach { add(it.toJson()) } })
+            }.toString()
+            val target = AppPaths.dataFile
+            val temp = File(AppPaths.root, "homeworks.json.tmp")
+            temp.writeText(data, Charsets.UTF_8)
+            if (target.exists()) {
+                try {
+                    target.copyTo(backupFile, overwrite = true)
+                } catch (_: Exception) {
+                }
             }
-            AppPaths.dataFile.writeText(data.toString(), Charsets.UTF_8)
+            try {
+                Files.move(
+                    temp.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+            } catch (_: Exception) {
+                Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
         } catch (e: Exception) {
             println("ÖTS: Veriler kaydedilemedi: $e")
+        }
+    }
+
+    private fun readHomeworks(file: File): List<Homework>? {
+        if (!file.exists()) return null
+        return try {
+            val raw = file.readText(Charsets.UTF_8)
+            if (raw.isBlank()) return null
+            val decoded = Json.parseToJsonElement(raw) as? JsonObject ?: return null
+            val list = decoded.arrayOrNull("homeworks") ?: return null
+            list.mapNotNull { it as? JsonObject }.map { Homework.fromJson(it) }
+        } catch (e: Exception) {
+            println("ÖTS: ${file.name} okunamadı: $e")
+            null
         }
     }
 
@@ -75,17 +128,16 @@ class HomeworkStore private constructor() {
         try {
             AppPaths.root.mkdirs()
             AppPaths.photosDir.mkdirs()
-            val file = AppPaths.dataFile
-            if (file.exists()) {
-                val raw = file.readText(Charsets.UTF_8)
-                if (raw.isNotBlank()) {
-                    val decoded = Json.parseToJsonElement(raw) as? JsonObject
-                    val list = decoded?.arrayOrNull("homeworks")
-                    if (list != null) {
-                        items.clear()
-                        items.addAll(list.mapNotNull { it as? JsonObject }.map { Homework.fromJson(it) })
-                    }
+            var loaded = readHomeworks(AppPaths.dataFile)
+            if (loaded == null && backupFile.exists()) {
+                loaded = readHomeworks(backupFile)
+                if (loaded != null) {
+                    println("ÖTS: Ana veri dosyası okunamadı, yedekten geri yüklendi.")
                 }
+            }
+            if (loaded != null) {
+                items.clear()
+                items.addAll(loaded)
             }
         } catch (e: Exception) {
             println("ÖTS: Veriler yüklenemedi: $e")
@@ -124,10 +176,11 @@ class HomeworkStore private constructor() {
         }
     }
 
-    /** Fotoğraf adına karşılık gelen dosyayı döndürür (yoksa null). */
+    /** Fotoğraf adına karşılık gelen dosyayı döndürür (dosya yoksa null). */
     fun photoFile(name: String?): File? {
         if (name.isNullOrEmpty()) return null
-        return File(AppPaths.photosDir, name)
+        val file = File(AppPaths.photosDir, name)
+        return if (file.exists()) file else null
     }
 
     // ---------------------------------------------------------------- Sorgular
@@ -216,6 +269,7 @@ class HomeworkStore private constructor() {
         if (index < 0) return
         val removed = items.removeAt(index)
         deletePhotoFile(removed.photoName)
+        onHomeworkDeleted?.invoke(removed)
         if (removed.isGroupHomework) {
             onGroupHomeworkDeleted?.invoke(removed)
         }
@@ -231,6 +285,63 @@ class HomeworkStore private constructor() {
             items.remove(hw)
             deletePhotoFile(hw.photoName)
         }
+        bump()
+        try {
+            NotificationService.instance.rescheduleAll(items.toList())
+        } catch (_: Exception) {
+        }
+        persist()
+    }
+
+    /**
+     * Hesap yedeğinden gelen kişisel ödev birleştirme sonucunu uygular.
+     * Grup ödevlerine dokunmaz; onlar eşleşme senkronizasyonuyla yönetilir.
+     */
+    fun applyAccountMerge(
+        add: List<JsonObject>,
+        update: List<JsonObject>,
+        deleteIds: List<String>,
+    ) {
+        var changed = false
+        for (id in deleteIds) {
+            val index = items.indexOfFirst { it.id == id && !it.isGroupHomework }
+            if (index >= 0) {
+                val removed = items.removeAt(index)
+                deletePhotoFile(removed.photoName)
+                changed = true
+            }
+        }
+        val updateById = HashMap<String, JsonObject>()
+        for (item in update) {
+            val id = item.stringOrNull("id")
+            if (!id.isNullOrEmpty()) updateById[id] = item
+        }
+        if (updateById.isNotEmpty()) {
+            for (hw in items) {
+                if (hw.isGroupHomework) continue
+                val remote = updateById[hw.id] ?: continue
+                val rawUpdated = remote.stringOrNull("updatedAt") ?: continue
+                val remoteTime = parseInstantOrNull(rawUpdated) ?: continue
+                if (remoteTime.isAfter(hw.updatedAt)) {
+                    hw.applyAccountJson(remote)
+                    changed = true
+                }
+            }
+        }
+        for (item in add) {
+            val id = item.stringOrNull("id")
+            if (id.isNullOrEmpty()) continue
+            if (items.any { it.id == id }) continue
+            val merged = buildJsonObject {
+                for ((k, v) in item) {
+                    if (k != "groupCode" && k != "deleted") put(k, v)
+                }
+                put("groupCode", kotlinx.serialization.json.JsonNull)
+            }
+            items.add(Homework.fromJson(merged))
+            changed = true
+        }
+        if (!changed) return
         bump()
         try {
             NotificationService.instance.rescheduleAll(items.toList())
@@ -313,6 +424,7 @@ class HomeworkStore private constructor() {
     fun toggleDone(id: String) {
         val hw = items.firstOrNull { it.id == id } ?: return
         hw.isDone = !hw.isDone
+        hw.updatedAt = Instant.now()
         notifyAndSync()
         persist()
     }

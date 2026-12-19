@@ -17,5 +17,30 @@ service cloud.firestore {
                 && request.resource.data.subjects.size() <= 100));
       allow delete: if request.auth != null;
     }
+
+    // Kullanıcı hesabı: kişisel ödev yedeği, ad, eşleşme grubu kodu ve grup dersleri.
+    // Her kullanıcı yalnızca kendi belgesini okuyabilir/yazabilir.
+    match /users/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly([
+          'backupJson', 'displayName', 'groupCode', 'customSubjects', 'email', 'updatedAt'
+        ])
+        && request.resource.data.backupJson is string
+        && request.resource.data.backupJson.size() <= 700000
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 60
+        && request.resource.data.groupCode is string
+        && (request.resource.data.groupCode == ''
+            || request.resource.data.groupCode.matches('^[A-Z2-9]{6}$'))
+        && request.resource.data.customSubjects is list
+        && request.resource.data.customSubjects.size() <= 100
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 120
+        && request.resource.data.updatedAt is string
+        && request.resource.data.updatedAt.size() <= 40;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
   }
 }
