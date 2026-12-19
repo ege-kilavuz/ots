@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -98,7 +99,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.proje.data.HomeworkStore
-import com.example.proje.kSuggestedSubjects
+import com.example.proje.kCollapsedSubjectCount
+import com.example.proje.kMaarifSubjects
 import com.example.proje.model.Homework
 import com.example.proje.model.QuestionItem
 import com.example.proje.model.Reminder
@@ -149,6 +151,7 @@ fun HomeworkFormPage(
 
     var titleValue by remember { mutableStateOf(existing?.title ?: "") }
     var subjectValue by remember { mutableStateOf(existing?.subject ?: "") }
+    var showAllSubjects by remember { mutableStateOf(false) }
     var noteValue by remember { mutableStateOf(existing?.note ?: "") }
     var dueDate by remember {
         mutableStateOf(dateOnly(existing?.dueDate ?: initialDate ?: today()))
@@ -511,17 +514,64 @@ fun HomeworkFormPage(
                     shape = RoundedCornerShape(4.dp),
                 )
                 Spacer(Modifier.height(8.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    for (subject in kSuggestedSubjects) {
-                        FilterChip(
-                            selected = subjectValue.trim() == subject,
-                            onClick = {
-                                subjectValue = if (subjectValue.trim() == subject) "" else subject
-                            },
-                            label = { Text(subject, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp)) },
+                val typedSubject = subjectValue.trim()
+                val subjectMatches = remember(typedSubject) {
+                    if (typedSubject.isEmpty()) emptyList()
+                    else kMaarifSubjects.filter { it.contains(typedSubject, ignoreCase = true) }
+                }
+                val collapsedSubjects = remember { kMaarifSubjects.take(kCollapsedSubjectCount) }
+                val subjectsToShow = when {
+                    typedSubject.isNotEmpty() -> subjectMatches
+                    showAllSubjects -> kMaarifSubjects
+                    else -> collapsedSubjects
+                }
+                if (subjectsToShow.isNotEmpty()) {
+                    val subjectChips: @Composable () -> Unit = {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            for (subject in subjectsToShow) {
+                                FilterChip(
+                                    selected = typedSubject == subject,
+                                    onClick = {
+                                        subjectValue = if (typedSubject == subject) "" else subject
+                                    },
+                                    label = { Text(subject, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp)) },
+                                )
+                            }
+                        }
+                    }
+                    if (showAllSubjects || (typedSubject.isNotEmpty() && subjectMatches.size > kCollapsedSubjectCount)) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 240.dp)
+                                .verticalScroll(rememberScrollState()),
+                        ) {
+                            subjectChips()
+                        }
+                    } else {
+                        subjectChips()
+                    }
+                }
+                if (typedSubject.isNotEmpty() && subjectMatches.isEmpty()) {
+                    Text(
+                        "Maarif Modeli ders listesinde eşleşme yok; bu ad yazdığın gibi kaydedilir.",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.sp,
+                            color = scheme.onSurfaceVariant,
+                        ),
+                    )
+                } else if (typedSubject.isEmpty()) {
+                    TextButton(
+                        onClick = { showAllSubjects = !showAllSubjects },
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                    ) {
+                        Text(
+                            if (showAllSubjects) "Daha az göster"
+                            else "Tüm dersleri göster (${kMaarifSubjects.size})",
+                            style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
                         )
                     }
                 }
