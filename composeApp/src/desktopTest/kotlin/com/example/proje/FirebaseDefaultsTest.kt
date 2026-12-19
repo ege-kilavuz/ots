@@ -57,4 +57,27 @@ class FirebaseDefaultsTest {
             assertFalse(SyncService.instance.hasBuiltInConfig)
         }
     }
+
+    @Test
+    fun savedConfigFromOldProjectIsIgnoredWhenBuiltInExists() {
+        if (!kHasBuiltInFirebase) return
+        val dir = Files.createTempDirectory("ots-firebase-test").toFile()
+        AppPaths.setRoot(dir)
+        AppPaths.syncFile.writeText(
+            "{\"projectId\":\"eski-proje\",\"apiKey\":\"eski-anahtar\",\"uid\":\"eski-uid\"," +
+                "\"groupCode\":\"ABC234\",\"displayName\":\"Ege\"}",
+            Charsets.UTF_8,
+        )
+
+        SyncService.instance.load()
+
+        assertEquals(kFirebaseProjectId, SyncService.instance.projectIdValue)
+        assertEquals(kFirebaseApiKey, SyncService.instance.apiKeyValue)
+        assertEquals("Ege", SyncService.instance.displayNameValue)
+        assertFalse(SyncService.instance.inGroup)
+        // Temizlenmiş hâli dosyaya da yazılır.
+        val saved = AppPaths.syncFile.readText(Charsets.UTF_8)
+        assertTrue(saved.contains(kFirebaseProjectId))
+        assertFalse(saved.contains("eski-proje"))
+    }
 }

@@ -60,7 +60,8 @@ private class HttpFailure(val status: Int, override val message: String?) : Exce
                 return "İnternet bağlantısı kurulamadı. Bağlantını kontrol edip tekrar dene."
             }
             if (m.contains("API_KEY_INVALID") || lower.contains("api key not valid") || lower.contains("api-key")) {
-                return "API anahtarı geçersiz. Firebase ayarlarındaki \"apiKey\" değerini kontrol et."
+                return "Sunucu yapılandırması geçersiz (API anahtarı reddedildi). " +
+                    "Uygulamayı güncelleyip tekrar dene; sorun sürerse hesabı kapatıp aç."
             }
             if (m.contains("OPERATION_NOT_ALLOWED") ||
                 m.contains("ADMIN_ONLY_OPERATION") ||
@@ -233,18 +234,45 @@ class SyncService private constructor() {
     }
 
     private fun fromJson(data: JsonObject) {
-        projectId = data.stringOrNull("projectId")?.trim().orEmpty().ifEmpty { kFirebaseProjectId }
-        apiKey = data.stringOrNull("apiKey")?.trim().orEmpty().ifEmpty { kFirebaseApiKey }
         displayName = data.stringOrNull("displayName") ?: ""
-        uid = data.stringOrNull("uid")
-        idToken = data.stringOrNull("idToken")
-        refreshToken = data.stringOrNull("refreshToken")
-        tokenExpiry = parseInstantOrNull(data.stringOrNull("tokenExpiry"))
-        groupCode = data.stringOrNull("groupCode")
-        members = stringMap(data["members"])
-        tombstones = stringMap(data["tombstones"])
-        customSubjects = stringList(data["subjects"])
-        lastSyncAt = parseInstantOrNull(data.stringOrNull("lastSyncAt"))
+        val savedProjectId = data.stringOrNull("projectId")?.trim().orEmpty()
+        val savedApiKey = data.stringOrNull("apiKey")?.trim().orEmpty()
+        // Gömülü yapılandırma varsa her zaman o kullanılır. Eski bir projeye
+        // ait kayıtlı bilgiler (silinen ots-odev gibi) yok sayılır ve o projeye
+        // ait oturum/grup verileri temizlenir.
+        val savedForDifferentProject = kHasBuiltInFirebase &&
+            (savedProjectId.isNotEmpty() && savedProjectId != kFirebaseProjectId ||
+                savedApiKey.isNotEmpty() && savedApiKey != kFirebaseApiKey)
+        if (kHasBuiltInFirebase) {
+            projectId = kFirebaseProjectId
+            apiKey = kFirebaseApiKey
+        } else {
+            projectId = savedProjectId.ifEmpty { kFirebaseProjectId }
+            apiKey = savedApiKey.ifEmpty { kFirebaseApiKey }
+        }
+        if (savedForDifferentProject) {
+            uid = null
+            idToken = null
+            refreshToken = null
+            tokenExpiry = null
+            groupCode = null
+            members = emptyMap()
+            tombstones = emptyMap()
+            customSubjects = emptyList()
+            lastSyncAt = null
+            lastError = null
+            save()
+        } else {
+            uid = data.stringOrNull("uid")
+            idToken = data.stringOrNull("idToken")
+            refreshToken = data.stringOrNull("refreshToken")
+            tokenExpiry = parseInstantOrNull(data.stringOrNull("tokenExpiry"))
+            groupCode = data.stringOrNull("groupCode")
+            members = stringMap(data["members"])
+            tombstones = stringMap(data["tombstones"])
+            customSubjects = stringList(data["subjects"])
+            lastSyncAt = parseInstantOrNull(data.stringOrNull("lastSyncAt"))
+        }
     }
 
     private fun stringMap(value: JsonElement?): Map<String, String> {
