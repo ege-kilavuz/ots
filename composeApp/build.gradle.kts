@@ -90,9 +90,26 @@ android {
         }
     }
 
+    signingConfigs {
+        // Güncelleme APK'larının mevcut kurulumun üzerine kurulabilmesi için
+        // tüm debug/CI derlemeleri sabit bir anahtarla imzalanır. Bu anahtar
+        // yalnızca herkese açık debug güncellemeleri içindir; mağaza sürümü
+        // için ayrı bir imzalama anahtarı kullanılmalıdır.
+        create("otsUpdate") {
+            storeFile = rootProject.file("signing/ots-ci-update.jks")
+            storePassword = "ots-ci-update"
+            keyAlias = "ots-ci"
+            keyPassword = "ots-ci-update"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("otsUpdate")
+        }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("otsUpdate")
         }
     }
 }

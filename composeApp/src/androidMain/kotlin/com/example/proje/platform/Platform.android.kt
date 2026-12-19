@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
@@ -42,6 +43,15 @@ actual fun installApkUpdate(file: File): String? {
             return "Bilinmeyen kaynaklardan yükleme iznini açıp Kurulumu başlat'a tekrar dokun."
         }
         if (!file.exists()) return "İndirilen güncelleme dosyası bulunamadı."
+        val pm = ctx.packageManager
+        if (apkPackageName(pm, file) != ctx.packageName) {
+            return "İndirilen dosya bu uygulamaya ait geçerli bir APK değil."
+        }
+        val installedSigners = apkSignerDigests(pm, file = null, packageName = ctx.packageName)
+        val incomingSigners = apkSignerDigests(pm, file = file, packageName = ctx.packageName)
+        if (installedSigners.isNotEmpty() && incomingSigners.isNotEmpty() && installedSigners != incomingSigners) {
+            return "Yüklü uygulama farklı bir imzayla kurulduğu için bu güncelleme doğrudan yüklenemedi. Uygulamayı bir kez kaldırıp güncellemeyi yeniden kurman gerekiyor; sonraki güncellemeler doğrudan yüklenecek."
+        }
         val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
@@ -54,6 +64,45 @@ actual fun installApkUpdate(file: File): String? {
         println("ÖTS: APK kurulum ekranı açılamadı: $e")
         "Kurulum ekranı açılamadı: ${e.message ?: "bilinmeyen hata"}"
     }
+}
+
+private fun apkPackageName(pm: PackageManager, file: File): String? {
+    val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        pm.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
+    } else {
+        @Suppress("DEPRECATION")
+        pm.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_SIGNATURES)
+    }
+    return info?.packageName
+}
+
+private fun apkSignerDigests(pm: PackageManager, file: File?, packageName: String): Set<String> {
+    val flag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        PackageManager.GET_SIGNING_CERTIFICATES
+    } else {
+        @Suppress("DEPRECATION")
+        PackageManager.GET_SIGNATURES
+    }
+    val info = try {
+        if (file == null) pm.getPackageInfo(packageName, flag) else pm.getPackageArchiveInfo(file.absolutePath, flag)
+    } catch (_: Exception) {
+        null
+    } ?: return emptySet()
+    val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val signing = info.signingInfo ?: return emptySet()
+        if (signing.hasMultipleSigners()) signing.apkContentsSigners else signing.signingCertificateHistory
+    } else {
+        @Suppress("DEPRECATION")
+        info.signatures
+    } ?: return emptySet()
+    return signatures.mapNotNull { sig ->
+        try {
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(sig.toByteArray())
+            digest.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        } catch (_: Exception) {
+            null
+        }
+    }.toSet()
 }
 
 actual fun openExternalUrl(url: String): Boolean = try {

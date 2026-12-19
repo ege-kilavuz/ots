@@ -82,7 +82,9 @@ Sürüm bilgileri şu iki dosyada tutulur ve iş akışı tarafından otomatik g
   - Yeni sürüm `Sürüm X.Y.Z (versionCode N) [skip ci]` mesajıyla `main` dalına commit'lenip push edilir. `[skip ci]` ve `GITHUB_TOKEN` sayesinde bu commit yeni bir iş akışı tetiklemez.
   - Kaynak sürüm elle en son sürümden ileriye yükseltilmişse (örn. `1.0.4` > `v1.0.2`) sürüm değiştirilmez.
 - Ardından testler ve Android debug derlemesi güncel sürümle çalışır; başarılıysa `v<versionName>` etiketiyle **kararlı (pre-release olmayan)** GitHub Release oluşturulur ve `OTS-<versionName>-debug.apk` eklenir. Aynı sürüm etiketi zaten varsa APK ve sürüm notları güncellenir.
-- Kararlı release'ler uygulama içi güncelleme ekranında (`/releases/latest`) görünür; Android'de yeni APK indirilip kurulum ekranı açılabilir. Debug APK debug anahtarıyla imzalandığı için farklı imzalı kurulumların üzerine doğrudan kurulamayabilir.
+- Kararlı release'ler uygulama içi güncelleme ekranında (`/releases/latest`) görünür; Android'de yeni APK indirilip kurulum ekranı açılabilir.
+- Tüm debug/CI APK'ları `signing/ots-ci-update.jks` içindeki sabit güncelleme anahtarıyla imzalanır; böylece yeni sürüm eskisinin üzerine doğrudan kurulabilir. Bu anahtar yalnızca herkese açık debug güncellemeleri içindir, mağaza sürümü için kullanılmamalıdır.
+- Sabit imzalı ilk sürümden önce farklı bir debug anahtarıyla kurulmuş bir APK varsa Android "Uygulama yüklenmedi" der; uygulamayı bir kez kaldırıp yeni APK'yı kurmak gerekir. Sonraki güncellemeler doğrudan yüklenir. Uygulama içi güncelleme ekranı imza uyuşmazlığını önceden denetleyip açıklayıcı bir mesaj gösterir.
 
 ## Geliştirme
 
