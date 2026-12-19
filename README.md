@@ -10,7 +10,7 @@ Android telefon ve Windows bilgisayarda aynı kod tabanıyla çalışır.
 - **Ödev ekleme:** Ders, teslim tarihi, not, isteğe bağlı fotoğraf ve isteğe bağlı soru-cevap eklenebilir. Soru-cevaplar ödev kartında kapalı durur, dokununca açılır.
 - **Ödev listesi:** Gecikmiş, Bugün, Önümüzdeki 7 Gün, Daha Sonra ve Tamamlananlar bölümleri; Türkçe harf duyarlı olmayan arama.
 - **Hatırlatıcılar:** Her ödev için teslim tarihinden önce istediğin gün ve saatte yerel bildirim planlanır (varsayılan: 1 gün önce 19:00 ve teslim günü 09:00). Gecikmiş ödevler ve tamamlananlar için bildirim planlanmaz.
-- **Eşleşme (ortak ödev):** Arkadaşınla 6 karakterlik bir kodla aynı gruba katılırsın. "Eşleşme Ödevi Ekle" ile eklenen ödev gruptaki herkesin takvimine ve listesine düşer; yapılan düzenleme ve silmeler de eşitlenir. "Ödev Ekle" ile eklenenler sadece kendi cihazında kalır.
+- **Eşleşme (ortak ödev):** Arkadaşınla 6 karakterlik bir kodla aynı gruba katılırsın (grup oluşturmak ya da katılmak için hesap açıp giriş yapmak gerekir). "Eşleşme Ödevi Ekle" ile eklenen ödev gruptaki herkesin takvimine ve listesine düşer; yapılan düzenleme ve silmeler de eşitlenir. "Ödev Ekle" ile eklenenler sadece kendi cihazında kalır.
 - **Gruba özel dersler:** Maarif Modeli ders listesinde olmayan bir dersi, eşleşme grubunun ders listesine ekleyebilirsin. Eklenen ders gruptaki herkesin "Ödev Ekle" formunda öneri olarak görünür.
 - **Uygulama içi güncelleme:** Üst çubuktaki güncelleme simgesiyle açılan ekrandan GitHub'da yayınlanan yeni sürümler denetlenir. Güncelleme kaynağı olarak ana depo (`mustafacetinkol7070/ots`) ya da fork (`ege-kilavuz/ots`) seçilebilir; seçim cihazda `update.json` içinde saklanır. Android'de yeni APK indirilip kurulum ekranı açılır; masaüstünde sürüm sayfası açılır.
 - **Hesap ve bulut yedekleme:** Eşleşme sekmesinden e-posta ve şifreyle hesap oluşturulur ya da giriş yapılır. Kişisel ödevler, silme kayıtları ve eşleşme grubu bilgisi hesaba bağlı olarak Firestore'da yedeklenir; telefon ile bilgisayarda aynı hesapla giriş yapınca ödevler ve eşleşme geri gelir, uygulama silinip yeniden kurulsa da veriler kaybolmaz. Fotoğraflar cihazda kalır.
@@ -29,15 +29,26 @@ Tüm uygulama kodu `composeApp/src/jvmCommonMain` altındadır; platforma özel 
 
 ## Eşleşme (Firebase) yapılandırması
 
-Eşleşme özelliği uygulamayla birlikte gelen **ots-odev** Firebase projesini kullanır. Kullanıcıların Project ID veya API Key girmesine gerek yoktur; **Eşleşme** sekmesini açıp adını yazmaları, ardından eşleşme oluşturmaları ya da koda katılmaları yeterlidir.
+> **Durum:** Eski `ots-odev` Firebase projesi silindi. Yeni proje kurulup `AppConstants.kt` içindeki `kFirebaseProjectId` / `kFirebaseApiKey` doldurulana kadar uygulama **Eşleşme** sekmesinde Firebase kurulum ekranını gösterir; eşleşme ve hesap özellikleri bu bilgiler girilmeden çalışmaz.
 
-Proje şu bileşenlerle yapılandırılmıştır:
+### Sıfırdan Firebase kurulumu
+
+1. https://console.firebase.google.com → **Create a project** (ör. `ots-odev-yeni`) → Google Analytics'i kapat → Create.
+2. **Build → Authentication → Get started → Sign-in method**:
+   - **Anonymous** → Enable → Save
+   - **Email/Password** → Enable → Save (hesap sistemi ve eşleşme için zorunlu)
+3. **Build → Firestore Database → Create database** → konum `eur3` (europe-west) → Production mode → Create.
+4. **Firestore Database → Rules** sekmesine depodaki `firestore.rules` dosyasının tamamını yapıştır → **Publish** (CLI varsa `firebase deploy --only firestore:rules`; öncesinde `.firebaserc` içindeki `default` değerine proje kimliğini yaz).
+5. **⚙ Project settings → General → Your apps → Web (`</>`)** → takma ad `OTS` → Register app → açılan `firebaseConfig` içinden `projectId` ve `apiKey` değerlerini kopyala.
+6. Bu iki değeri `composeApp/src/jvmCommonMain/kotlin/com/example/proje/AppConstants.kt` içindeki `kFirebaseProjectId` ve `kFirebaseApiKey` sabitlerine yaz. Gömülü yapılandırma olmayan derlemelerde aynı bilgiler **Eşleşme** sekmesindeki kurulum ekranından da girilebilir.
+
+Proje şu bileşenlerle yapılandırılmalıdır:
 
 - **Authentication:** Anonymous (anonim) ve **Email/Password** (e-posta/şifre) oturum açma etkin.
 - **Cloud Firestore** veritabanı `eur3` (Avrupa) konumunda, Spark (ücretsiz) planında.
 - Güvenlik kuralları yalnızca oturum açmış kullanıcıların, 6 karakterli geçerli bir grup koduna karşılık gelen `groups/{code}` belgelerini okumasına/yazmasına izin verir; belge alanları ve boyutu sınırlıdır. `users/{uid}` belgesini ise yalnızca o kullanıcı okuyabilir/yazabilir.
 
-Sabit proje bilgileri `composeApp/src/jvmCommonMain/kotlin/com/example/proje/AppConstants.kt` dosyasındaki `kFirebaseProjectId` ve `kFirebaseApiKey` değerlerinde tutulur. Farklı bir Firebase projesi kullanmak istersen bu iki değeri değiştirmen yeterlidir. Uygulama içindeki ayrıntılı kurulum rehberi, gömülü yapılandırma olmayan derlemelerde **Eşleşme** sekmesinde görünür.
+Sabit proje bilgileri `composeApp/src/jvmCommonMain/kotlin/com/example/proje/AppConstants.kt` dosyasındaki `kFirebaseProjectId` ve `kFirebaseApiKey` değerlerinde tutulur. Uygulama içindeki ayrıntılı kurulum rehberi, gömülü yapılandırma olmayan derlemelerde **Eşleşme** sekmesinde görünür.
 
 Firestore güvenlik kuralları:
 
@@ -90,20 +101,20 @@ service cloud.firestore {
 }
 ```
 
-Hesap özelliğini kullanmak için Firebase Konsolu'nda iki adım gerekir:
+Yeni Firebase projesi, README'deki "Sıfırdan Firebase kurulumu" adımlarıyla oluşturulur; Proje ID ve Web API anahtarı `AppConstants.kt` içine yazılır (ya da **Eşleşme** sekmesindeki kurulum ekranından girilir). Hesap özelliği için:
 
 1. **Authentication → Sign-in method → Email/Password → Enable** (Anonymous açık kalmalı).
 2. **Firestore Database → Rules** ekranına yukarıdaki güncel kuralları (users bölümü dahil) yapıştırıp **Publish** et (ya da yetkili hesapla `firebase deploy --only firestore:rules`).
 
 ## Hesap ve bulut yedekleme
 
-Eşleşme sekmesinin üstündeki hesap kartından e-posta ve şifreyle hesap oluşturulur ya da mevcut hesaba giriş yapılır. Hesap açıkken:
+Eşleşme sekmesinin üstündeki hesap kartından e-posta ve şifreyle hesap oluşturulur ya da mevcut hesaba giriş yapılır. **Eşleşme grubu oluşturmak veya koda katılmak için hesap zorunludur**; giriş yapmadan bu bölümler gösterilmez. Hesap açıkken:
 
 - Kişisel ödevler (başlık, ders, teslim tarihi, not, soru-cevap, hatırlatıcılar, tamamlanma durumu) Firestore'daki `users/{uid}` belgesinin `backupJson` alanında yedeklenir. Ödevler arasında `updatedAt` değerine göre son yazan kazanır; silmeler silme kaydı (tombstone) olarak saklanır.
 - Yerel her değişiklikten ~1 saniye sonra, ayrıca 30 saniyede bir ve uygulama açılışında bulutla iki yönlü birleştirme yapılır; "Şimdi yedekle" düğmesiyle elle de çalıştırılabilir.
 - Kullanıcının adı, eşleşme grubu kodu ve gruba özel dersler hesaba yazılır. Başka bir cihazda ya da yeniden kurulumdan sonra giriş yapıldığında ödevler geri yüklenir, eşleşme grubuna otomatik katılınır ve grup ödevleri eşleşme senkronizasyonuyla tekrar çekilir.
 - Tokenlar `sync.json` içinde, hesap bilgisi ve silme kayıtları `account.json` içinde tutulur; şifre cihazda saklanmaz.
-- "Çıkış yap" yerel ödevleri silmez; oturum anonim kullanıma döner. Çıkış yapmadan önce yerel ödevlerin buluta kaydedildiğinden emin olmak için yedekleme tamamlanmış olmalıdır.
+- "Çıkış yap" kişisel ödevleri silmez; bir eşleşme grubundaysan çıkıştan önce gruptan ayrılır (ortak ödevler bu cihazdan silinir, arkadaşların etkilenmez) ve oturum anonime döner. Çıkıştan hemen önce bekleyen yerel değişiklikler buluta yedeklenmeye çalışılır.
 - Fotoğraf dosyaları buluta yüklenmez, cihazda kalır; başka cihazda fotoğraf görünmez.
 - Firestore kurallarına `users/{uid}` bölümü eklenmemişse veya Email/Password kapalıysa hesap kartı Türkçe açıklayıcı hata gösterir.
 
