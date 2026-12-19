@@ -1,0 +1,201 @@
+package com.example.proje.model
+
+import com.example.proje.util.arrayOrNull
+import com.example.proje.util.boolOrNull
+import com.example.proje.util.dateKey
+import com.example.proje.util.daysFromToday
+import com.example.proje.util.intOrNull
+import com.example.proje.util.isoMillis
+import com.example.proje.util.parseDateKey
+import com.example.proje.util.parseInstantOrNull
+import com.example.proje.util.stringOrNull
+import com.example.proje.util.today
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.time.Instant
+import java.time.LocalDate
+import kotlin.random.Random
+
+/** Benzersiz kimlik üretir (zaman + rastgele sayı). */
+fun newId(): String {
+    val time = (System.currentTimeMillis() * 1000).toString(36)
+    val rnd = Random.nextInt(1 shl 30).toString(36)
+    return "$time$rnd"
+}
+
+/** Ödeve bağlı tek bir soru ve cevabı. */
+data class QuestionItem(
+    val id: String,
+    val question: String,
+    val answer: String,
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        put("id", id)
+        put("question", question)
+        put("answer", answer)
+    }
+
+    companion object {
+        fun fromJson(json: JsonObject): QuestionItem = QuestionItem(
+            id = json.stringOrNull("id") ?: newId(),
+            question = json.stringOrNull("question") ?: "",
+            answer = json.stringOrNull("answer") ?: "",
+        )
+    }
+}
+
+/** Teslim tarihinden [daysBefore] gün önce, [hour]:[minute] saatinde gönderilecek hatırlatıcı. */
+data class Reminder(
+    val daysBefore: Int,
+    val hour: Int,
+    val minute: Int,
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        put("daysBefore", daysBefore)
+        put("hour", hour)
+        put("minute", minute)
+    }
+
+    /** Örn: "09:00" */
+    val timeText: String
+        get() = "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
+
+    /** Örn: "Teslim günü", "1 gün önce", "1 hafta önce" */
+    val label: String
+        get() = when {
+            daysBefore <= 0 -> "Teslim günü"
+            daysBefore == 1 -> "1 gün önce"
+            daysBefore == 7 -> "1 hafta önce"
+            else -> "$daysBefore gün önce"
+        }
+
+    /** Örn: "1 gün önce, 19:00" */
+    val fullLabel: String get() = "$label, $timeText"
+
+    companion object {
+        fun fromJson(json: JsonObject): Reminder = Reminder(
+            daysBefore = json.intOrNull("daysBefore") ?: 0,
+            hour = json.intOrNull("hour") ?: 9,
+            minute = json.intOrNull("minute") ?: 0,
+        )
+    }
+}
+
+/** Yeni ödevlere otomatik eklenen varsayılan hatırlatıcılar. */
+fun defaultReminders(): List<Reminder> = listOf(
+    Reminder(daysBefore = 1, hour = 19, minute = 0),
+    Reminder(daysBefore = 0, hour = 9, minute = 0),
+)
+
+/** Ödevin teslim durumu. */
+enum class HomeworkStatus { OVERDUE, TODAY, UPCOMING, DONE }
+
+/** Tek bir ödev kaydı. */
+class Homework(
+    val id: String,
+    var title: String,
+    var subject: String,
+    var dueDate: LocalDate,
+    var note: String = "",
+    var photoName: String? = null,
+    questions: List<QuestionItem>? = null,
+    reminders: List<Reminder>? = null,
+    var isDone: Boolean = false,
+    var groupCode: String? = null,
+    var addedBy: String = "",
+    createdAt: Instant? = null,
+    updatedAt: Instant? = null,
+) {
+    var questions: List<QuestionItem> = questions ?: emptyList()
+    var reminders: List<Reminder> = reminders ?: defaultReminders()
+    val createdAt: Instant = createdAt ?: Instant.now()
+    var updatedAt: Instant = updatedAt ?: this.createdAt
+
+    val isGroupHomework: Boolean get() = !groupCode.isNullOrEmpty()
+
+    val status: HomeworkStatus
+        get() {
+            if (isDone) return HomeworkStatus.DONE
+            val diff = daysFromToday(dueDate)
+            if (diff < 0) return HomeworkStatus.OVERDUE
+            if (diff == 0) return HomeworkStatus.TODAY
+            return HomeworkStatus.UPCOMING
+        }
+
+    fun toJson(): JsonObject = buildJsonObject {
+        put("id", id)
+        put("title", title)
+        put("subject", subject)
+        put("dueDate", dateKey(dueDate))
+        put("note", note)
+        put("photoName", photoName?.let(::JsonPrimitive) ?: JsonNull)
+        put("questions", buildJsonArray { questions.forEach { add(it.toJson()) } })
+        put("reminders", buildJsonArray { reminders.forEach { add(it.toJson()) } })
+        put("isDone", isDone)
+        put("groupCode", groupCode?.let(::JsonPrimitive) ?: JsonNull)
+        put("addedBy", addedBy)
+        put("updatedAt", isoMillis(updatedAt))
+        put("createdAt", isoMillis(createdAt))
+    }
+
+    /**
+     * Eşleşme grubuna gönderilen biçim. Tamamlanma durumu (`isDone`) ve
+     * fotoğraf herkeste ayrı kalsın diye bu biçime dahil edilmez.
+     */
+    fun toSyncJson(): JsonObject = buildJsonObject {
+        put("id", id)
+        put("title", title)
+        put("subject", subject)
+        put("dueDate", dateKey(dueDate))
+        put("note", note)
+        put("questions", buildJsonArray { questions.forEach { add(it.toJson()) } })
+        put("reminders", buildJsonArray { reminders.forEach { add(it.toJson()) } })
+        put("addedBy", addedBy)
+        put("updatedAt", isoMillis(updatedAt))
+    }
+
+    /** Sunucudan gelen daha yeni bir sürümü bu ödeve uygular. Yerel `isDone`, fotoğraf ve grup bilgisi korunur. */
+    fun applySyncJson(json: JsonObject) {
+        val remote = fromJson(json)
+        title = remote.title
+        subject = remote.subject
+        dueDate = remote.dueDate
+        note = remote.note
+        questions = remote.questions
+        reminders = remote.reminders
+        addedBy = remote.addedBy
+        updatedAt = remote.updatedAt
+    }
+
+    companion object {
+        fun fromJson(json: JsonObject): Homework = Homework(
+            id = json.stringOrNull("id") ?: newId(),
+            title = json.stringOrNull("title") ?: "",
+            subject = json.stringOrNull("subject") ?: "Genel",
+            dueDate = parseDateKey(json.stringOrNull("dueDate") ?: dateKey(LocalDate.now())),
+            note = json.stringOrNull("note") ?: "",
+            photoName = json.stringOrNull("photoName"),
+            questions = json.arrayOrNull("questions")
+                ?.mapNotNull { it as? JsonObject }
+                ?.map { QuestionItem.fromJson(it) }
+                ?: emptyList(),
+            reminders = if (json["reminders"] is JsonArray) {
+                (json["reminders"] as JsonArray)
+                    .mapNotNull { it as? JsonObject }
+                    .map { Reminder.fromJson(it) }
+            } else {
+                defaultReminders()
+            },
+            isDone = json.boolOrNull("isDone") ?: false,
+            groupCode = json.stringOrNull("groupCode"),
+            addedBy = json.stringOrNull("addedBy") ?: "",
+            createdAt = parseInstantOrNull(json.stringOrNull("createdAt")),
+            updatedAt = parseInstantOrNull(json.stringOrNull("updatedAt")),
+        )
+    }
+}
