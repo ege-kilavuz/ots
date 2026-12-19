@@ -43,9 +43,6 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" >/dev/null
 
-      - name: Gradle izinlerini ver
-        run: chmod +x ./gradlew
-
       - name: Sürüm bilgisini hazırla ve gerekirse ilerlet
         id: version
         shell: bash
@@ -88,7 +85,10 @@ jobs:
           echo "Hazırlanan sürüm: ${VERSION_NAME:-?} (versionCode ${VERSION_CODE:-?})"
 
       - name: Masaüstü testleri ve Android debug derlemesi
-        run: ./gradlew :composeApp:desktopTest :composeApp:assembleDebug --console=plain --stacktrace
+        run: |
+          # Sürüm adımındaki git reset --hard gradlew'in çalıştırma iznini sıfırlayabilir.
+          chmod +x ./gradlew
+          ./gradlew :composeApp:desktopTest :composeApp:assembleDebug --console=plain --stacktrace
 
       - name: Debug APK'yı yükle
         uses: actions/upload-artifact@v4
