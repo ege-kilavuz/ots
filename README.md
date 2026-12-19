@@ -68,16 +68,21 @@ service cloud.firestore {
 
 Uygulama içi güncelleme ekranı GitHub Releases API'sindeki en son **kararlı** sürümü denetler. Kaynak olarak ana depo (`mustafacetinkol7070/ots`) veya fork (`ege-kilavuz/ots`) seçilebilir; seçim `update.json` içinde tutulur. Sürüm karşılaştırması `AppConstants.kt` içindeki `kAppVersionName` ile yapılır.
 
-Sürüm yükseltirken şu değerleri birlikte güncelle:
+Sürüm bilgileri şu iki dosyada tutulur ve iş akışı tarafından otomatik güncellenir:
 
 - `composeApp/build.gradle.kts`: `versionCode`, `versionName` ve masaüstü `packageVersion`
 - `composeApp/src/jvmCommonMain/kotlin/com/example/proje/AppConstants.kt`: `kAppVersionCode`, `kAppVersionName`
 
 `.github/workflows/build.yml` iş akışı:
 
-- Her `main` push'unda ve pull request'te: `:composeApp:desktopTest` ve `:composeApp:assembleDebug` çalışır; debug APK iş akışı eklentisi (artifact) olarak yüklenir.
-- `main` dalına yapılan her push sonrasında derleme başarılıysa: `v<versionName>-<kısaSHA>` etiketiyle **ön sürüm (pre-release)** GitHub Release oluşturulur ve debug APK (`OTS-<versionName>-<kısaSHA>-debug.apk`) eklenir. Aynı commit için iş akışı yeniden çalışırsa APK mevcut sürüme eklenir.
-- Ön sürümler uygulama içi güncelleme denetiminde (`/releases/latest`) görünmez; kararlı sürümler GitHub'da normal (pre-release olmayan) release olarak yayınlanmalıdır.
+- Pull request ve manuel çalıştırmada (`workflow_dispatch`): `:composeApp:desktopTest` ve `:composeApp:assembleDebug` çalışır; debug APK artifact olarak yüklenir. Sürüm değiştirilmez, release oluşturulmaz.
+- `main` dalına yapılan her push sonrasında `.github/scripts/bump_version.py` çalışır:
+  - En son **kararlı** GitHub Release etiketi (`/releases/latest`, örn. `v1.0.2`) kaynak koddaki `versionName` ile sayısal olarak karşılaştırılır.
+  - Kaynak sürüm en son sürümle aynıysa (ya da daha eskiyse) yama numarası 1 artırılır (`1.0.2` → `1.0.3`) ve `versionCode` 1 artırılır; beş alan birlikte güncellenir.
+  - Yeni sürüm `Sürüm X.Y.Z (versionCode N) [skip ci]` mesajıyla `main` dalına commit'lenip push edilir. `[skip ci]` ve `GITHUB_TOKEN` sayesinde bu commit yeni bir iş akışı tetiklemez.
+  - Kaynak sürüm elle en son sürümden ileriye yükseltilmişse (örn. `1.0.4` > `v1.0.2`) sürüm değiştirilmez.
+- Ardından testler ve Android debug derlemesi güncel sürümle çalışır; başarılıysa `v<versionName>` etiketiyle **kararlı (pre-release olmayan)** GitHub Release oluşturulur ve `OTS-<versionName>-debug.apk` eklenir. Aynı sürüm etiketi zaten varsa APK ve sürüm notları güncellenir.
+- Kararlı release'ler uygulama içi güncelleme ekranında (`/releases/latest`) görünür; Android'de yeni APK indirilip kurulum ekranı açılabilir. Debug APK debug anahtarıyla imzalandığı için farklı imzalı kurulumların üzerine doğrudan kurulamayabilir.
 
 ## Geliştirme
 

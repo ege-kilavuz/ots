@@ -1,4 +1,4 @@
-name: Derleme ve Yayın
+name: Derleme, Sürüm ve Yayın
 
 on:
   push:
@@ -15,11 +15,19 @@ concurrency:
 
 jobs:
   build:
-    name: Testler ve Android debug derlemesi
+    name: Testler, Android debug derlemesi ve sürüm yayını
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version_name: ${{ steps.version.outputs.version_name }}
+      version_code: ${{ steps.version.outputs.version_code }}
+      bumped: ${{ steps.version.outputs.bumped }}
     steps:
       - name: Depoyu çek
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: JDK 21 kur
         uses: actions/setup-java@v4
@@ -38,13 +46,54 @@ jobs:
       - name: Gradle izinlerini ver
         run: chmod +x ./gradlew
 
+      - name: Sürüm bilgisini hazırla ve gerekirse ilerlet
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IS_MAIN_PUSH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: |
+          set -euo pipefail
+          if [ "$IS_MAIN_PUSH" = "true" ]; then
+            git fetch origin main >/dev/null 2>&1 || true
+            git reset --hard origin/main
+            LATEST_TAG=$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name 2>/dev/null || true)
+            echo "En son kararlı GitHub sürümü: ${LATEST_TAG:-yok}"
+            python3 .github/scripts/bump_version.py --root . --latest-tag "${LATEST_TAG:-}" >> "$GITHUB_OUTPUT"
+            BUMPED=$(sed -n 's/^bumped=//p' "$GITHUB_OUTPUT" | tail -n 1)
+            VERSION_NAME=$(sed -n 's/^version_name=//p' "$GITHUB_OUTPUT" | tail -n 1)
+            VERSION_CODE=$(sed -n 's/^version_code=//p' "$GITHUB_OUTPUT" | tail -n 1)
+            PREVIOUS_VERSION_NAME=$(sed -n 's/^previous_version_name=//p' "$GITHUB_OUTPUT" | tail -n 1)
+            if [ "$BUMPED" = "true" ]; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add composeApp/build.gradle.kts composeApp/src/jvmCommonMain/kotlin/com/example/proje/AppConstants.kt
+              git commit -m "Sürüm ${VERSION_NAME} (versionCode ${VERSION_CODE}) [skip ci]"
+              git push origin "HEAD:${GITHUB_REF_NAME}"
+            else
+              echo "Sürüm en son kararlı sürümden ileride olduğu için değiştirilmedi: ${VERSION_NAME}"
+            fi
+            echo "previous_version_name=${PREVIOUS_VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            VERSION_NAME=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' composeApp/build.gradle.kts | head -n 1)
+            VERSION_CODE=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' composeApp/build.gradle.kts | head -n 1)
+            {
+              echo "bumped=false"
+              echo "version_name=${VERSION_NAME}"
+              echo "version_code=${VERSION_CODE}"
+              echo "previous_version_name=${VERSION_NAME}"
+              echo "previous_version_code=${VERSION_CODE}"
+            } >> "$GITHUB_OUTPUT"
+          fi
+          echo "Hazırlanan sürüm: ${VERSION_NAME:-?} (versionCode ${VERSION_CODE:-?})"
+
       - name: Masaüstü testleri ve Android debug derlemesi
         run: ./gradlew :composeApp:desktopTest :composeApp:assembleDebug --console=plain --stacktrace
 
       - name: Debug APK'yı yükle
         uses: actions/upload-artifact@v4
         with:
-          name: ots-debug-apk
+          name: ots-debug-apk-${{ steps.version.outputs.version_name }}
           path: composeApp/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
@@ -56,71 +105,62 @@ jobs:
           path: composeApp/build/reports/tests/desktopTest/
           if-no-files-found: ignore
 
-  release:
-    name: Ön sürüm (debug APK) yayınla
-    needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Depoyu çek
-        uses: actions/checkout@v4
-
-      - name: Debug APK'yı indir
-        uses: actions/download-artifact@v4
-        with:
-          name: ots-debug-apk
-          path: dist
-
-      - name: Sürüm bilgisini oku
-        id: version
+      - name: APK'yı sürüm için hazırla
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: bash
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
         run: |
-          VERSION_NAME=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' composeApp/build.gradle.kts | head -n 1)
-          VERSION_CODE=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' composeApp/build.gradle.kts | head -n 1)
-          SHORT_SHA=$(echo "$GITHUB_SHA" | cut -c1-7)
-          APK_SOURCE=$(find dist -maxdepth 2 -name '*.apk' | head -n 1)
-          if [ -z "$VERSION_NAME" ] || [ -z "$APK_SOURCE" ]; then
-            echo "Sürüm adı ya da APK bulunamadı." >&2
+          set -euo pipefail
+          mkdir -p dist
+          APK_SOURCE=$(find composeApp/build/outputs/apk/debug -maxdepth 1 -name '*.apk' | head -n 1)
+          if [ -z "$APK_SOURCE" ]; then
+            echo "Debug APK bulunamadı." >&2
             exit 1
           fi
-          APK_PATH="dist/OTS-${VERSION_NAME}-${SHORT_SHA}-debug.apk"
-          cp "$APK_SOURCE" "$APK_PATH"
-          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
-          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
-          echo "short_sha=$SHORT_SHA" >> "$GITHUB_OUTPUT"
-          echo "tag=v${VERSION_NAME}-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
-          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+          cp "$APK_SOURCE" "dist/OTS-${VERSION_NAME}-debug.apk"
+          ls -lh dist
 
-      - name: GitHub Release oluştur (ön sürüm)
+      - name: GitHub Release oluştur (vSürüm)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION_NAME: ${{ steps.version.outputs.version_name }}
           VERSION_CODE: ${{ steps.version.outputs.version_code }}
-          SHORT_SHA: ${{ steps.version.outputs.short_sha }}
-          TAG: ${{ steps.version.outputs.tag }}
-          APK_PATH: ${{ steps.version.outputs.apk_path }}
+          PREVIOUS_VERSION_NAME: ${{ steps.version.outputs.previous_version_name }}
+          BUMPED: ${{ steps.version.outputs.bumped }}
+          APK_PATH: dist/OTS-${{ steps.version.outputs.version_name }}-debug.apk
         run: |
-          TITLE="ÖTS v${VERSION_NAME} (${SHORT_SHA}) – Debug derleme"
+          set -euo pipefail
+          TAG="v${VERSION_NAME}"
+          TITLE="ÖTS v${VERSION_NAME} – debug derleme"
+          HEAD_SHA=$(git rev-parse HEAD)
+          SHORT_SHA=$(echo "$HEAD_SHA" | cut -c1-7)
+          BUMP_LINE="Sürüm en son kararlı sürümden ileride olduğu için değiştirilmedi."
+          if [ "$BUMPED" = "true" ]; then
+            BUMP_LINE="Sürüm numarası otomatik olarak ${PREVIOUS_VERSION_NAME} → ${VERSION_NAME} şeklinde ilerletildi ve \`main\` dalına commit'lendi."
+          fi
           NOTES=$(printf '%s\n' \
             "**Sürüm:** v${VERSION_NAME} (versionCode ${VERSION_CODE})" \
-            "**Commit:** ${GITHUB_SHA}" \
+            "**Commit:** ${HEAD_SHA} (${SHORT_SHA})" \
             "" \
+            "${BUMP_LINE}" \
             "Bu sürüm, \`main\` dalına yapılan her push sonrasında GitHub Actions tarafından otomatik olarak derlenen **debug APK**'dır." \
             "Testler (\`desktopTest\`) ve Android debug derlemesi (\`assembleDebug\`) başarıyla tamamlandığında yayınlanır." \
             "" \
             "- Android'e kurmak için aşağıdaki APK dosyasını indir." \
-            "- Ön sürüm (pre-release) olduğu için uygulama içi güncelleme denetimi kararlı sürümleri arar; bu derlemeler denetimde görünmez." \
+            "- Uygulama içi güncelleme ekranı bu sürümü kararlı (pre-release olmayan) en son sürüm olarak görür; APK'yı doğrudan indirip kurulum ekranını açabilir." \
+            "- Not: APK debug anahtarıyla imzalanmıştır; farklı imzayla kurulu bir sürümün üzerine doğrudan kurulamazsa önce kaldırman gerekir." \
             "- İş akışı kaydı: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}")
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "v${VERSION_NAME} release'i zaten var; APK ve notlar güncelleniyor."
             gh release upload "$TAG" "$APK_PATH" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes "$NOTES"
           else
             gh release create "$TAG" "$APK_PATH" \
               --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" \
+              --target "$HEAD_SHA" \
               --title "$TITLE" \
-              --notes "$NOTES" \
-              --prerelease
+              --notes "$NOTES"
           fi
