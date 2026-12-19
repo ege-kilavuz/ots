@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.GroupAdd
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Group
@@ -74,6 +75,7 @@ fun HomeShell(
     onAdd: () -> Unit,
     onAddForDay: (java.time.LocalDate) -> Unit,
     onAddGroup: () -> Unit,
+    onOpenUpdates: () -> Unit,
 ) {
     var index by remember { mutableStateOf(0) }
     val store = HomeworkStore.instance
@@ -151,6 +153,13 @@ fun HomeShell(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onOpenUpdates) {
+                        Icon(
+                            Icons.Outlined.SystemUpdate,
+                            contentDescription = "Güncellemeler",
+                            tint = scheme.onSurfaceVariant,
+                        )
+                    }
                     if (inGroup) {
                         IconButton(
                             onClick = { syncNowAndToast() },

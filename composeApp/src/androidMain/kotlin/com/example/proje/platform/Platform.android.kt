@@ -3,9 +3,12 @@ package com.example.proje.platform
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import android.provider.OpenableColumns
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -24,6 +27,45 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+
+actual fun isAndroidPlatform(): Boolean = true
+
+actual fun installApkUpdate(file: File): String? {
+    return try {
+        val ctx = PlatformContext.app
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.packageManager.canRequestPackageInstalls()) {
+            val settings = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${ctx.packageName}"),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(settings)
+            return "Bilinmeyen kaynaklardan yükleme iznini açıp Kurulumu başlat'a tekrar dokun."
+        }
+        if (!file.exists()) return "İndirilen güncelleme dosyası bulunamadı."
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        ctx.startActivity(intent)
+        null
+    } catch (e: Exception) {
+        println("ÖTS: APK kurulum ekranı açılamadı: $e")
+        "Kurulum ekranı açılamadı: ${e.message ?: "bilinmeyen hata"}"
+    }
+}
+
+actual fun openExternalUrl(url: String): Boolean = try {
+    val ctx = PlatformContext.app
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    ctx.startActivity(intent)
+    true
+} catch (e: Exception) {
+    println("ÖTS: Bağlantı açılamadı: $e")
+    false
+}
 
 actual fun loadImageBitmap(file: File): ImageBitmap? = try {
     BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()

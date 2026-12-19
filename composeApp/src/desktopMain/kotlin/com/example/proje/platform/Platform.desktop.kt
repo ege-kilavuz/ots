@@ -4,11 +4,31 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import java.awt.Desktop
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
+import java.net.URI
 import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
+
+actual fun isAndroidPlatform(): Boolean = false
+
+actual fun installApkUpdate(file: File): String? =
+    "Masaüstü sürümünde APK doğrudan kurulamaz. Sürüm sayfasını açıp masaüstü paketini indirebilirsin."
+
+actual fun openExternalUrl(url: String): Boolean = try {
+    val desktop = Desktop.getDesktop()
+    if (Desktop.isDesktopSupported() && desktop.isSupported(Desktop.Action.BROWSE)) {
+        desktop.browse(URI(url))
+        true
+    } else {
+        false
+    }
+} catch (e: Exception) {
+    println("ÖTS: Bağlantı açılamadı: $e")
+    false
+}
 
 actual fun loadImageBitmap(file: File): ImageBitmap? = try {
     org.jetbrains.skia.Image.makeFromEncoded(file.readBytes()).toComposeImageBitmap()

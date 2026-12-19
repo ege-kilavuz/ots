@@ -2,4 +2,5 @@
 <paths>
     <cache-path name="camera" path="camera/" />
     <cache-path name="picked" path="picked/" />
+    <files-path name="updates" path="ots_data/updates/" />
 </paths>
