@@ -33,6 +33,12 @@ class SyncMergeResult(
 
 const val kMaxTombstones = 200
 
+/** Bir eşleşme grubuna eklenebilecek en fazla özel ders sayısı. */
+const val kMaxGroupSubjects = 100
+
+/** Grup ders adının en fazla uzunluğu. */
+const val kMaxSubjectLength = 60
+
 private val kEpoch: Instant = Instant.EPOCH
 
 private fun ts(value: JsonElement?): Instant {
@@ -209,4 +215,28 @@ fun mergeGroupItems(
         tombstones = tomb.mapValues { isoMillis(it.value) },
         pushNeeded = pushNeeded,
     )
+}
+
+/** Ders adını sadeleştirir: baştaki/sondaki boşlukları atar, iç boşlukları teke indirir. */
+fun normalizeSubjectName(raw: String): String = raw.trim().replace(Regex("\\s+"), " ")
+
+/**
+ * Eşleşme grubuna eklenen özel dersleri birleştirir.
+ *
+ * Kurallar:
+ *  * Adlar sadeleştirilir; boş ya da [kMaxSubjectLength] sınırından uzun olanlar atılır.
+ *  * Aynı ders büyük/küçük harf farkıyla birden fazla kez eklenmez.
+ *  * Sıra alfabetiktir; böylece iki cihaz aynı kümeden aynı listeyi üretir.
+ *  * Toplam en fazla [kMaxGroupSubjects] ders tutulur.
+ */
+fun mergeGroupSubjects(local: List<String>, remote: List<String>): List<String> {
+    val merged = ArrayList<String>()
+    for (candidate in remote + local) {
+        val name = normalizeSubjectName(candidate)
+        if (name.isEmpty() || name.length > kMaxSubjectLength) continue
+        if (merged.any { it.equals(name, ignoreCase = true) }) continue
+        merged.add(name)
+    }
+    merged.sortWith(compareBy<String> { it.lowercase() }.thenBy { it })
+    return if (merged.size > kMaxGroupSubjects) merged.take(kMaxGroupSubjects) else merged
 }

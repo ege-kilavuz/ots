@@ -5,6 +5,7 @@ import com.example.proje.data.HomeworkStore
 import com.example.proje.kFirebaseApiKey
 import com.example.proje.kFirebaseProjectId
 import com.example.proje.kHasBuiltInFirebase
+import com.example.proje.kMaarifSubjects
 import com.example.proje.model.Homework
 import com.example.proje.platform.AppPaths
 import com.example.proje.util.intOrNull
@@ -95,6 +96,7 @@ private class GroupDoc(
     val members: List<String>,
     val names: Map<String, String>,
     val itemsJson: String,
+    val subjects: List<String>,
     val updateTime: String,
 ) {
     val items: List<JsonObject>
@@ -117,6 +119,7 @@ private class GroupDoc(
  *   * members : [uid, ...]
  *   * names   : {uid: "Ad"}
  *   * itemsJson : JSON metni olarak ödev listesi + silme kayıtları
+ *   * subjects : ["Ders", ...] gruba özel (Maarif listesinde olmayan) dersler
  */
 class SyncService private constructor() {
     companion object {
@@ -161,6 +164,9 @@ class SyncService private constructor() {
     private var groupCode: String? = null
     private var members: Map<String, String> = emptyMap()
     private var tombstones: Map<String, String> = emptyMap()
+    private var customSubjects: List<String> = emptyList()
+    private var subjectsError: String? = null
+    private var subjectsPushBlocked = false
     private var lastSyncAt: Instant? = null
     private var lastError: String? = null
 
@@ -180,6 +186,12 @@ class SyncService private constructor() {
     val lastSyncAtValue: Instant? get() = lastSyncAt
     val lastErrorValue: String? get() = lastError
     val membersMap: Map<String, String> get() = members
+
+    /** Eşleşme grubuna eklenen özel dersler (alfabetik). */
+    val groupSubjects: List<String> get() = if (inGroup) customSubjects else emptyList()
+
+    /** Grup dersleri sunucuya yazılamadıysa açıklayıcı hata. */
+    val groupSubjectsError: String? get() = if (inGroup) subjectsError else null
     val memberCount: Int get() = if (inGroup) (if (members.isEmpty()) 1 else members.size) else 0
 
     /** Gruptaki diğer kişilerin adları. */
@@ -231,6 +243,7 @@ class SyncService private constructor() {
         groupCode = data.stringOrNull("groupCode")
         members = stringMap(data["members"])
         tombstones = stringMap(data["tombstones"])
+        customSubjects = stringList(data["subjects"])
         lastSyncAt = parseInstantOrNull(data.stringOrNull("lastSyncAt"))
     }
 
@@ -244,6 +257,14 @@ class SyncService private constructor() {
         return result
     }
 
+    private fun stringList(value: JsonElement?): List<String> {
+        val array = value as? JsonArray ?: return emptyList()
+        return array.mapNotNull { element ->
+            val primitive = element as? JsonPrimitive
+            if (primitive != null && primitive.isString) primitive.content else null
+        }
+    }
+
     private fun toJson(): JsonObject = buildJsonObject {
         put("projectId", projectId)
         put("apiKey", apiKey)
@@ -255,6 +276,7 @@ class SyncService private constructor() {
         put("groupCode", groupCode?.let(::JsonPrimitive) ?: JsonNull)
         put("members", buildJsonObject { members.forEach { (k, v) -> put(k, v) } })
         put("tombstones", buildJsonObject { tombstones.forEach { (k, v) -> put(k, v) } })
+        put("subjects", buildJsonArray { customSubjects.forEach { add(JsonPrimitive(it)) } })
         put("lastSyncAt", lastSyncAt?.let { JsonPrimitive(isoMillis(it)) } ?: JsonNull)
     }
 
@@ -403,6 +425,9 @@ class SyncService private constructor() {
         groupCode = newCode
         members = mapOf(uid!! to effectiveName)
         tombstones = emptyMap()
+        customSubjects = emptyList()
+        subjectsError = null
+        subjectsPushBlocked = false
         lastError = null
         save()
         startPolling()
@@ -420,7 +445,7 @@ class SyncService private constructor() {
             throw SyncException("Eşleşme kodu $codeLength karakter olmalı. Örn: K7M2QX")
         }
 
-        try {
+        val remoteSubjects: List<String> = try {
             authed { headers ->
                 for (attempt in 0 until 4) {
                     val doc = fetchGroup(headers, code)
@@ -438,7 +463,7 @@ class SyncService private constructor() {
                     try {
                         patchGroup(headers, code, doc.updateTime, members = newMembers, names = newNames)
                         members = newNames
-                        return@authed
+                        return@authed doc.subjects
                     } catch (e: HttpFailure) {
                         if (isPreconditionFailed(e) && attempt < 3) continue
                         throw e
@@ -452,6 +477,9 @@ class SyncService private constructor() {
 
         groupCode = code
         tombstones = emptyMap()
+        customSubjects = mergeGroupSubjects(emptyList(), remoteSubjects)
+        subjectsError = null
+        subjectsPushBlocked = false
         lastError = null
         save()
         startPolling()
@@ -490,10 +518,43 @@ class SyncService private constructor() {
         groupCode = null
         members = emptyMap()
         tombstones = emptyMap()
+        customSubjects = emptyList()
+        subjectsError = null
+        subjectsPushBlocked = false
         lastError = null
         save()
         store?.removeGroupHomeworks(code)
         bump()
+    }
+
+    /**
+     * Eşleşme grubuna özel bir ders ekler (Maarif Modeli listesinde olmayan dersler için).
+     * Ders önce cihaza kaydedilir, ardından gruptaki diğer kişilerle eşitlenir.
+     */
+    fun addGroupSubject(raw: String) {
+        if (!inGroup) {
+            throw SyncException("Ders eklemek için önce bir eşleşme grubuna katıl.")
+        }
+        val name = normalizeSubjectName(raw)
+        if (name.isEmpty()) {
+            throw SyncException("Ders adı boş olamaz.")
+        }
+        if (name.length > kMaxSubjectLength) {
+            throw SyncException("Ders adı en fazla $kMaxSubjectLength karakter olabilir.")
+        }
+        if (kMaarifSubjects.any { it.equals(name, ignoreCase = true) }) {
+            throw SyncException("Bu ders Maarif Modeli listesinde zaten var.")
+        }
+        if (customSubjects.any { it.equals(name, ignoreCase = true) }) {
+            throw SyncException("Bu ders zaten grubun ders listesinde var.")
+        }
+        if (customSubjects.size >= kMaxGroupSubjects) {
+            throw SyncException("Gruba en fazla $kMaxGroupSubjects özel ders eklenebilir.")
+        }
+        customSubjects = mergeGroupSubjects(customSubjects + name, emptyList())
+        save()
+        bump()
+        requestSync()
     }
 
     // ---------------------------------------------------------- Değişiklik yayını
@@ -575,6 +636,11 @@ class SyncService private constructor() {
             }
             tombstones = result.tombstones
 
+            val mergedSubjects = mergeGroupSubjects(customSubjects, doc.subjects)
+            val subjectsChangedLocally = mergedSubjects != customSubjects
+            val subjectsNeedPatch = mergedSubjects != doc.subjects
+            if (subjectsChangedLocally) customSubjects = mergedSubjects
+
             val currentUid = uid!!
             val names = doc.names.toMutableMap()
             val newMembers = doc.members.toMutableList()
@@ -591,14 +657,47 @@ class SyncService private constructor() {
             members = names
 
             val itemsJson = if (result.pushNeeded) JsonArray(result.toPush).toString() else null
-            if (itemsJson == null && !membershipDirty) return
+            val membershipOrItemsDirty = membershipDirty || itemsJson != null
+            val trySubjectsPatch = subjectsNeedPatch && !subjectsPushBlocked
+
+            if (!trySubjectsPatch && !membershipOrItemsDirty) {
+                if (!subjectsNeedPatch) {
+                    subjectsError = null
+                    subjectsPushBlocked = false
+                }
+                return
+            }
+
+            var updateTime = doc.updateTime
+            if (trySubjectsPatch) {
+                try {
+                    val patched = authed { headers ->
+                        patchGroup(headers, code, updateTime, subjects = mergedSubjects)
+                    }
+                    updateTime = patched.stringOrNull("updateTime") ?: updateTime
+                    subjectsError = null
+                    subjectsPushBlocked = false
+                    if (!membershipOrItemsDirty) return
+                } catch (e: HttpFailure) {
+                    if (isPreconditionFailed(e) && attempt < 2) continue
+                    if (isPermissionDenied(e)) {
+                        subjectsPushBlocked = true
+                        subjectsError = "Grup dersleri sunucuya kaydedilemedi. " +
+                            "Firebase güvenlik kuralları \"subjects\" alanına izin vermiyor olabilir."
+                    } else {
+                        throw e
+                    }
+                }
+            }
+
+            if (!membershipOrItemsDirty) return
 
             try {
                 authed { headers ->
                     patchGroup(
                         headers,
                         code,
-                        doc.updateTime,
+                        updateTime,
                         members = if (membershipDirty) newMembers else null,
                         names = if (membershipDirty) names else null,
                         itemsJson = itemsJson,
@@ -618,6 +717,11 @@ class SyncService private constructor() {
     private fun isPreconditionFailed(e: HttpFailure): Boolean {
         val m = e.message.orEmpty().uppercase()
         return e.status == 409 || (e.status == 400 && m.contains("FAILED_PRECONDITION"))
+    }
+
+    private fun isPermissionDenied(e: HttpFailure): Boolean {
+        val m = e.message.orEmpty().uppercase()
+        return e.status == 403 || m.contains("PERMISSION_DENIED")
     }
 
     private fun authHeaders(): Map<String, String> = mapOf(
@@ -777,6 +881,7 @@ class SyncService private constructor() {
             members = readStringArray(fields["members"]),
             names = readStringMap(fields["names"]),
             itemsJson = readString(fields["itemsJson"]),
+            subjects = readStringArray(fields["subjects"]),
             updateTime = data.stringOrNull("updateTime") ?: "",
         )
     }
@@ -788,6 +893,7 @@ class SyncService private constructor() {
         members: List<String>? = null,
         names: Map<String, String>? = null,
         itemsJson: String? = null,
+        subjects: List<String>? = null,
     ): JsonObject {
         val masks = ArrayList<String>()
         val fields = LinkedHashMap<String, JsonElement>()
@@ -802,6 +908,10 @@ class SyncService private constructor() {
         if (itemsJson != null) {
             masks.add("itemsJson")
             fields["itemsJson"] = buildJsonObject { put("stringValue", itemsJson) }
+        }
+        if (subjects != null) {
+            masks.add("subjects")
+            fields["subjects"] = encodeStringArray(subjects)
         }
         val params = ArrayList<String>()
         params.add("currentDocument.updateTime=${encodeQuery(updateTime)}")

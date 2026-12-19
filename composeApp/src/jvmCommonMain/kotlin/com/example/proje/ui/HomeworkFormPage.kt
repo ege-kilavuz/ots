@@ -107,6 +107,7 @@ import com.example.proje.model.Reminder
 import com.example.proje.model.defaultReminders
 import com.example.proje.model.newId
 import com.example.proje.platform.rememberPhotoPicker
+import com.example.proje.service.SyncException
 import com.example.proje.service.SyncService
 import com.example.proje.util.dateOnly
 import com.example.proje.util.formatLongDate
@@ -515,9 +516,39 @@ fun HomeworkFormPage(
                 )
                 Spacer(Modifier.height(8.dp))
                 val typedSubject = subjectValue.trim()
+                val groupSubjects = sync.groupSubjects
                 val subjectMatches = remember(typedSubject) {
                     if (typedSubject.isEmpty()) emptyList()
                     else kMaarifSubjects.filter { it.contains(typedSubject, ignoreCase = true) }
+                }
+                val groupSubjectMatches = remember(typedSubject, groupSubjects) {
+                    if (typedSubject.isEmpty()) groupSubjects
+                    else groupSubjects.filter { it.contains(typedSubject, ignoreCase = true) }
+                }
+                if (groupSubjectMatches.isNotEmpty()) {
+                    Text(
+                        "Eşleşme grubunun dersleri",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.sp,
+                            color = scheme.onSurfaceVariant,
+                        ),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        for (subject in groupSubjectMatches) {
+                            FilterChip(
+                                selected = typedSubject == subject,
+                                onClick = {
+                                    subjectValue = if (typedSubject == subject) "" else subject
+                                },
+                                label = { Text(subject, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp)) },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
                 }
                 val collapsedSubjects = remember { kMaarifSubjects.take(kCollapsedSubjectCount) }
                 val subjectsToShow = when {
@@ -555,7 +586,9 @@ fun HomeworkFormPage(
                         subjectChips()
                     }
                 }
-                if (typedSubject.isNotEmpty() && subjectMatches.isEmpty()) {
+                val typedInGroupSubjects = typedSubject.isNotEmpty() &&
+                    groupSubjects.any { it.equals(typedSubject, ignoreCase = true) }
+                if (typedSubject.isNotEmpty() && subjectMatches.isEmpty() && !typedInGroupSubjects) {
                     Text(
                         "Maarif Modeli ders listesinde eşleşme yok; bu ad yazdığın gibi kaydedilir.",
                         style = MaterialTheme.typography.bodySmall.copy(
@@ -563,6 +596,32 @@ fun HomeworkFormPage(
                             color = scheme.onSurfaceVariant,
                         ),
                     )
+                    Spacer(Modifier.height(4.dp))
+                    if (sync.inGroup) {
+                        OutlinedButton(
+                            onClick = {
+                                try {
+                                    sync.addGroupSubject(typedSubject)
+                                    showMessage("Ders eşleşme grubuna eklendi: $typedSubject")
+                                } catch (e: SyncException) {
+                                    showMessage(e.message ?: "Ders gruba eklenemedi.")
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text("Eşleşme grubuna ders ekle", style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp))
+                        }
+                    } else {
+                        Text(
+                            "Bu dersi eşleşme grubunla paylaşmak için Eşleşme sekmesinden bir gruba katıl.",
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 12.sp,
+                                color = scheme.onSurfaceVariant,
+                            ),
+                        )
+                    }
                 } else if (typedSubject.isEmpty()) {
                     TextButton(
                         onClick = { showAllSubjects = !showAllSubjects },
@@ -574,6 +633,16 @@ fun HomeworkFormPage(
                             style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
                         )
                     }
+                }
+                sync.groupSubjectsError?.let { error ->
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        error,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.sp,
+                            color = scheme.error,
+                        ),
+                    )
                 }
                 Spacer(Modifier.height(16.dp))
 
