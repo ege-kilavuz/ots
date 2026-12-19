@@ -134,6 +134,7 @@ class HomeworkStore private constructor() {
 
     /** Belirli bir gündeki ödevler. Yapılmamışlar üstte, sonra oluşturulma sırası. */
     fun forDay(day: LocalDate): List<Homework> {
+        versionState.value
         val key = dateKey(day)
         return items.filter { dateKey(it.dueDate) == key }.sortedWith(
             compareBy<Homework> { it.isDone }.thenBy { it.createdAt },
@@ -142,11 +143,17 @@ class HomeworkStore private constructor() {
 
     /** Henüz tamamlanmamış tüm ödevler, teslim tarihine göre (en yakın önce). */
     val pending: List<Homework>
-        get() = items.filter { !it.isDone }.sortedBy { it.dueDate }
+        get() {
+            versionState.value
+            return items.filter { !it.isDone }.sortedBy { it.dueDate }
+        }
 
     /** Tamamlanmış ödevler, en yeni teslim tarihi üstte. */
     val completed: List<Homework>
-        get() = items.filter { it.isDone }.sortedByDescending { it.dueDate }
+        get() {
+            versionState.value
+            return items.filter { it.isDone }.sortedByDescending { it.dueDate }
+        }
 
     /** Teslim tarihi geçmiş ve tamamlanmamış ödevler. */
     val overdue: List<Homework>
@@ -292,10 +299,16 @@ class HomeworkStore private constructor() {
     }
 
     /** Kimliğe göre ödev bulur (yoksa null). */
-    fun findById(id: String): Homework? = items.firstOrNull { it.id == id }
+    fun findById(id: String): Homework? {
+        versionState.value
+        return items.firstOrNull { it.id == id }
+    }
 
     /** Belirli bir eşleşme grubuna ait ödevler. */
-    fun groupHomeworks(groupCode: String): List<Homework> = items.filter { it.groupCode == groupCode }
+    fun groupHomeworks(groupCode: String): List<Homework> {
+        versionState.value
+        return items.filter { it.groupCode == groupCode }
+    }
 
     fun toggleDone(id: String) {
         val hw = items.firstOrNull { it.id == id } ?: return

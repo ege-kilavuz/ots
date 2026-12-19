@@ -170,10 +170,15 @@ fun HomeworkFormPage(
     var removePhoto by remember { mutableStateOf(false) }
     var newPhotoPath by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
+    // null = henüz tür seçilmedi (eşleşme grubundayken "Kişisel" varsayılan yapılmaz).
     var isGroup by remember {
-        mutableStateOf(
-            if (existing != null) existing.isGroupHomework
-            else groupMode && sync.inGroup,
+        mutableStateOf<Boolean?>(
+            when {
+                existing != null -> existing.isGroupHomework
+                groupMode && sync.inGroup -> true
+                !sync.inGroup -> false
+                else -> null
+            },
         )
     }
 
@@ -254,7 +259,12 @@ fun HomeworkFormPage(
                     removePhoto = removePhoto,
                 )
             } else {
-                val makeGroup = isGroup && sync.inGroup && sync.currentGroupCode != null
+                if (isGroup == null && sync.inGroup) {
+                    saving = false
+                    showMessage("Ödev türünü seç: Kişisel ya da Eşleşme.")
+                    return
+                }
+                val makeGroup = isGroup == true && sync.inGroup && sync.currentGroupCode != null
                 val hw = Homework(
                     id = newId(),
                     title = title,
@@ -369,7 +379,7 @@ fun HomeworkFormPage(
             ) {
                 // ------------------------------------------------ Ödev türü
                 if (editing) {
-                    val group = isGroup
+                    val group = isGroup == true
                     val bg = if (group) scheme.tertiaryContainer.copy(alpha = 0.6f)
                     else scheme.surfaceContainerHighest.copy(alpha = 0.6f)
                     val fg = if (group) scheme.onTertiaryContainer else scheme.onSurfaceVariant
@@ -411,7 +421,7 @@ fun HomeworkFormPage(
                             icon = Icons.Outlined.Person,
                             title = "Kişisel",
                             subtitle = "Sadece bende",
-                            selected = !isGroup,
+                            selected = isGroup == false,
                             enabled = true,
                             onTap = { isGroup = false },
                         )
@@ -421,7 +431,7 @@ fun HomeworkFormPage(
                             icon = Icons.Outlined.Group,
                             title = "Eşleşme",
                             subtitle = if (canGroup) "Arkadaşlarımla ortak" else "Önce eşleşme kur",
-                            selected = isGroup,
+                            selected = isGroup == true,
                             enabled = canGroup,
                             onTap = {
                                 if (!canGroup) {
@@ -435,18 +445,23 @@ fun HomeworkFormPage(
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.Top) {
                         Icon(
-                            if (isGroup) Icons.Outlined.Group else Icons.Outlined.Lock,
+                            when (isGroup) {
+                                true -> Icons.Outlined.Group
+                                false -> Icons.Outlined.Lock
+                                null -> Icons.Outlined.Info
+                            },
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                             tint = scheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.size(6.dp))
                         Text(
-                            if (isGroup) {
-                                "Bu ödev, ${sync.currentGroupCode} kodlu eşleşmedeki arkadaşlarına da eklenecek. " +
+                            when (isGroup) {
+                                true -> "Bu ödev, ${sync.currentGroupCode} kodlu eşleşmedeki arkadaşlarına da eklenecek. " +
                                     "Onlar da ödevi düzenleyebilir veya silebilir."
-                            } else {
-                                "Bu ödev sadece bu cihazda kalır; arkadaşların göremez."
+                                false -> "Bu ödev sadece bu cihazda kalır; arkadaşların göremez."
+                                null -> "Ödev türünü seç: Kişisel seçersen ödev sadece bu cihazda kalır; " +
+                                    "Eşleşme seçersen gruptaki arkadaşlarınla paylaşılır."
                             },
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = 12.5.sp,

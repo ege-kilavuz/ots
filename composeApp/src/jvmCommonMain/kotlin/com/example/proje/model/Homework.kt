@@ -1,5 +1,8 @@
 package com.example.proje.model
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.example.proje.util.arrayOrNull
 import com.example.proje.util.boolOrNull
 import com.example.proje.util.dateKey
@@ -95,26 +98,35 @@ fun defaultReminders(): List<Reminder> = listOf(
 /** Ödevin teslim durumu. */
 enum class HomeworkStatus { OVERDUE, TODAY, UPCOMING, DONE }
 
-/** Tek bir ödev kaydı. */
+/** Tek bir ödev kaydı. Değişebilen alanlar Compose durumu olarak tutulur ki arayüz anında güncellensin. */
+@androidx.compose.runtime.Stable
 class Homework(
     val id: String,
-    var title: String,
-    var subject: String,
-    var dueDate: LocalDate,
-    var note: String = "",
-    var photoName: String? = null,
+    title: String,
+    subject: String,
+    dueDate: LocalDate,
+    note: String = "",
+    photoName: String? = null,
     questions: List<QuestionItem>? = null,
     reminders: List<Reminder>? = null,
-    var isDone: Boolean = false,
-    var groupCode: String? = null,
-    var addedBy: String = "",
+    isDone: Boolean = false,
+    groupCode: String? = null,
+    addedBy: String = "",
     createdAt: Instant? = null,
     updatedAt: Instant? = null,
 ) {
-    var questions: List<QuestionItem> = questions ?: emptyList()
-    var reminders: List<Reminder> = reminders ?: defaultReminders()
+    var title: String by androidx.compose.runtime.mutableStateOf(title)
+    var subject: String by androidx.compose.runtime.mutableStateOf(subject)
+    var dueDate: LocalDate by androidx.compose.runtime.mutableStateOf(dueDate)
+    var note: String by androidx.compose.runtime.mutableStateOf(note)
+    var photoName: String? by androidx.compose.runtime.mutableStateOf(photoName)
+    var questions: List<QuestionItem> by androidx.compose.runtime.mutableStateOf(questions ?: emptyList())
+    var reminders: List<Reminder> by androidx.compose.runtime.mutableStateOf(reminders ?: defaultReminders())
+    var isDone: Boolean by androidx.compose.runtime.mutableStateOf(isDone)
+    var groupCode: String? by androidx.compose.runtime.mutableStateOf(groupCode)
+    var addedBy: String by androidx.compose.runtime.mutableStateOf(addedBy)
     val createdAt: Instant = createdAt ?: Instant.now()
-    var updatedAt: Instant = updatedAt ?: this.createdAt
+    var updatedAt: Instant by androidx.compose.runtime.mutableStateOf(updatedAt ?: this.createdAt)
 
     val isGroupHomework: Boolean get() = !groupCode.isNullOrEmpty()
 
