@@ -23,33 +23,44 @@ Android telefon ve Windows bilgisayarda aynı kod tabanıyla çalışır.
 
 Tüm uygulama kodu `composeApp/src/jvmCommonMain` altındadır; platforma özel kısımlar (bildirim, fotoğraf seçici, giriş noktaları, pano) `androidMain` ve `desktopMain` altında ayrılmıştır.
 
-## Eşleşme için Firebase kurulumu
+## Eşleşme (Firebase) yapılandırması
 
-Eşleşme özelliği Google'ın ücretsiz Firebase servisini kullanır; kredi kartı gerekmez. Uygulama içinde **Eşleşme** sekmesindeki "Firebase bilgilerini nasıl alırım?" başlığında adım adım anlatılmıştır. Özetle:
+Eşleşme özelliği uygulamayla birlikte gelen **ots-odev** Firebase projesini kullanır. Kullanıcıların Project ID veya API Key girmesine gerek yoktur; **Eşleşme** sekmesini açıp adını yazmaları, ardından eşleşme oluşturmaları ya da koda katılmaları yeterlidir.
 
-1. [Firebase Console](https://console.firebase.google.com) üzerinde bir proje oluştur.
-2. Authentication → Sign-in method → **Anonymous** oturum açmayı etkinleştir.
-3. Firestore Database oluştur (test modu).
-4. Firestore **Rules** sekmesine şu kuralı yapıştırıp yayınla:
+Proje şu bileşenlerle yapılandırılmıştır:
+
+- **Authentication → Anonymous** oturum açma etkin.
+- **Cloud Firestore** veritabanı `eur3` (Avrupa) konumunda, Spark (ücretsiz) planında.
+- Güvenlik kuralları yalnızca anonim oturum açmış kullanıcıların, 6 karakterli geçerli bir grup koduna karşılık gelen `groups/{code}` belgelerini okumasına/yazmasına izin verir; belge alanları ve boyutu sınırlıdır.
+
+Sabit proje bilgileri `composeApp/src/jvmCommonMain/kotlin/com/example/proje/AppConstants.kt` dosyasındaki `kFirebaseProjectId` ve `kFirebaseApiKey` değerlerinde tutulur. Farklı bir Firebase projesi kullanmak istersen bu iki değeri değiştirmen yeterlidir. Uygulama içindeki ayrıntılı kurulum rehberi, gömülü yapılandırma olmayan derlemelerde **Eşleşme** sekmesinde görünür.
+
+Firestore güvenlik kuralları:
 
 ```
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     match /groups/{code} {
-      allow read, write: if request.auth != null;
+      allow read: if request.auth != null && code.matches('^[A-Z2-9]{6}$');
+      allow create, update: if request.auth != null
+        && code.matches('^[A-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['members', 'names', 'itemsJson'])
+        && request.resource.data.members is list
+        && request.resource.data.members.size() <= 10
+        && request.resource.data.names is map
+        && request.resource.data.names.size() <= 10
+        && request.resource.data.itemsJson is string
+        && request.resource.data.itemsJson.size() <= 500000;
+      allow delete: if request.auth != null;
     }
   }
 }
 ```
 
-5. Project settings → General → "Your apps" altında bir **Web** uygulaması ekle; açılan koddaki `projectId` ve `apiKey` değerlerini uygulamada **Eşleşme** sekmesine gir.
-
-Aynı `projectId` ve `apiKey` bilgilerini arkadaşın da kendi cihazında girer; biri **Eşleşme Oluştur** ile kod üretir, diğeri **Koda katıl** ile bu kodu yazar.
-
 ## Geliştirme
 
-Gradle 8.14.3 için JDK 21 gerekir (`gradle.properties` içindeki `org.gradle.java.home`). Android SDK yolu `local.properties` dosyasında (`sdk.dir=...`) belirtilir.
+Gradle 8.14.3 için JDK 21 gerekir (`JAVA_HOME` JDK 21 klasörüne ayarlanmalı ya da `-Dorg.gradle.java.home=<jdk21-yolu>` verilmeli). Android SDK yolu `local.properties` dosyasında (`sdk.dir=...`) belirtilir.
 
 ```bash
 ./gradlew :composeApp:compileKotlinDesktop   # masaüstü Kotlin derlemesi

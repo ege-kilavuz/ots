@@ -2,6 +2,9 @@ package com.example.proje.service
 
 import androidx.compose.runtime.mutableStateOf
 import com.example.proje.data.HomeworkStore
+import com.example.proje.kFirebaseApiKey
+import com.example.proje.kFirebaseProjectId
+import com.example.proje.kHasBuiltInFirebase
 import com.example.proje.model.Homework
 import com.example.proje.platform.AppPaths
 import com.example.proje.util.intOrNull
@@ -145,8 +148,8 @@ class SyncService private constructor() {
     private var syncing = false
     private var pendingSync = false
 
-    private var projectId = ""
-    private var apiKey = ""
+    private var projectId = kFirebaseProjectId
+    private var apiKey = kFirebaseApiKey
 
     private var displayName = ""
 
@@ -164,6 +167,9 @@ class SyncService private constructor() {
     // ----------------------------------------------------------------- Getter'lar
 
     val isConfigured: Boolean get() = projectId.isNotEmpty() && apiKey.isNotEmpty()
+
+    /** Ayarlar uygulamayla gömülü mü (kullanıcıdan Firebase bilgisi istenmez)? */
+    val hasBuiltInConfig: Boolean get() = kHasBuiltInFirebase
     val projectIdValue: String get() = projectId
     val apiKeyValue: String get() = apiKey
     val inGroup: Boolean get() = !groupCode.isNullOrEmpty()
@@ -196,6 +202,8 @@ class SyncService private constructor() {
     // --------------------------------------------------------- Yükleme / kayıt
 
     fun load() {
+        projectId = kFirebaseProjectId
+        apiKey = kFirebaseApiKey
         try {
             AppPaths.root.mkdirs()
             val file = AppPaths.syncFile
@@ -213,8 +221,8 @@ class SyncService private constructor() {
     }
 
     private fun fromJson(data: JsonObject) {
-        projectId = data.stringOrNull("projectId") ?: ""
-        apiKey = data.stringOrNull("apiKey") ?: ""
+        projectId = data.stringOrNull("projectId")?.trim().orEmpty().ifEmpty { kFirebaseProjectId }
+        apiKey = data.stringOrNull("apiKey")?.trim().orEmpty().ifEmpty { kFirebaseApiKey }
         displayName = data.stringOrNull("displayName") ?: ""
         uid = data.stringOrNull("uid")
         idToken = data.stringOrNull("idToken")
@@ -309,13 +317,13 @@ class SyncService private constructor() {
         bump()
     }
 
-    /** Firebase ayarlarını siler (sadece grupta değilken kullanılabilir). */
+    /** Firebase ayarlarını sıfırlar; gömülü varsayılan ayarlar geri yüklenir (sadece grupta değilken). */
     fun resetConfig() {
         if (inGroup) {
             throw SyncException("Önce eşleşmeden ayrılmalısın.")
         }
-        projectId = ""
-        apiKey = ""
+        projectId = kFirebaseProjectId
+        apiKey = kFirebaseApiKey
         uid = null
         idToken = null
         refreshToken = null

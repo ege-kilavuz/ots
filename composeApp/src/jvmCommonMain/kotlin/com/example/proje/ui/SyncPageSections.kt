@@ -420,6 +420,7 @@ internal fun GroupChooser(
     onCreate: () -> Unit,
     onJoin: () -> Unit,
     onReset: () -> Unit,
+    showReset: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     SyncCardBox {
@@ -486,12 +487,18 @@ internal fun GroupChooser(
             }
         }
     }
-    Spacer(Modifier.height(8.dp))
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-        TextButton(onClick = onReset, enabled = !busy) {
-            Icon(Icons.Outlined.SettingsBackupRestore, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Firebase ayarlarını değiştir")
+    if (showReset) {
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+            TextButton(onClick = onReset, enabled = !busy) {
+                Icon(
+                    Icons.Outlined.SettingsBackupRestore,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Firebase ayarlarını değiştir")
+            }
         }
     }
 }

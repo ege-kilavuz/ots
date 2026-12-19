@@ -252,6 +252,7 @@ fun SyncPage() {
                         onCreate = { createGroup() },
                         onJoin = { joinGroup() },
                         onReset = { confirmReset = true },
+                        showReset = !sync.hasBuiltInConfig,
                     )
                 } else {
                     GroupView(
