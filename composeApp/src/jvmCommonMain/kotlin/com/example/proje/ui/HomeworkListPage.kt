@@ -82,7 +82,12 @@ fun HomeworkListPage(
     fun filter(items: List<Homework>): List<Homework> {
         if (normQuery.isEmpty()) return items
         return items.filter {
-            normalize(it.title).contains(normQuery) || normalize(it.subject).contains(normQuery)
+            normalize(it.title).contains(normQuery) ||
+                normalize(it.subject).contains(normQuery) ||
+                normalize(it.note).contains(normQuery) ||
+                it.questions.any { q ->
+                    normalize(q.question).contains(normQuery) || normalize(q.answer).contains(normQuery)
+                }
         }
     }
 
@@ -127,7 +132,7 @@ fun HomeworkListPage(
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
                 placeholder = {
                     Text(
-                        "Ödev veya ders ara...",
+                        "Ödev, ders veya not ara...",
                         style = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurfaceVariant.copy(alpha = 0.7f)),
                     )
                 },

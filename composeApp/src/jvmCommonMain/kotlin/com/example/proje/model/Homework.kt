@@ -20,6 +20,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import kotlin.random.Random
@@ -169,6 +170,24 @@ class Homework(
         put("reminders", buildJsonArray { reminders.forEach { add(it.toJson()) } })
         put("addedBy", addedBy)
         put("updatedAt", isoMillis(updatedAt))
+    }
+
+    /** Hesap yedeklemesinden gelen daha yeni kişisel ödev içeriğini uygular (tamamlanma dahil). */
+    fun applyAccountJson(json: JsonObject) {
+        val remote = fromJson(json)
+        title = remote.title
+        subject = remote.subject
+        dueDate = remote.dueDate
+        note = remote.note
+        questions = remote.questions
+        reminders = remote.reminders
+        addedBy = remote.addedBy
+        updatedAt = remote.updatedAt
+        isDone = remote.isDone
+        // Yerel fotoğraf dosyası varsa koru; yoksa uzaktaki adı taşı (dosya bu cihazda olmayabilir).
+        if (photoName == null || !File(com.example.proje.platform.AppPaths.photosDir, photoName ?: "").exists()) {
+            photoName = remote.photoName
+        }
     }
 
     /** Sunucudan gelen daha yeni bir sürümü bu ödeve uygular. Yerel `isDone`, fotoğraf ve grup bilgisi korunur. */

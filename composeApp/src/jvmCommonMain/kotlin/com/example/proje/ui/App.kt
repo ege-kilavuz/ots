@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.example.proje.data.HomeworkStore
 import com.example.proje.platform.PlatformBackHandler
+import com.example.proje.service.AccountService
 import com.example.proje.service.NotificationService
 import com.example.proje.service.SyncService
 import com.example.proje.service.UpdateService
@@ -38,7 +39,10 @@ fun OtsApp() {
             NotificationService.instance.rescheduleAll(store.all)
             sync.attachStore(store)
             sync.load()
+            AccountService.instance.attach(store, sync)
+            AccountService.instance.load()
             sync.start()
+            AccountService.instance.start()
             UpdateService.instance.load()
         }
     }

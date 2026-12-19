@@ -372,7 +372,165 @@ class SyncService private constructor() {
         displayName = name.trim()
         save()
         bump()
+        AccountService.instance.requestBackup()
     }
+
+    // -------------------------------------------------------------- Hesap oturumu
+
+    /**
+     * Kayıtlı hesap oturumunu (uygulama yeniden açıldığında) eşleşme servisine aktarır.
+     * Ağ isteği yapmaz; token gerekirse [authed] tarafından yenilenir.
+     */
+    fun setAccountSession(newUid: String, newIdToken: String, newRefreshToken: String, newExpiry: Instant) {
+        uid = newUid
+        idToken = newIdToken
+        refreshToken = newRefreshToken
+        tokenExpiry = newExpiry
+        lastError = null
+        save()
+        bump()
+    }
+
+    /**
+     * E-posta/şifre hesabına giriş yapıldığında oturumu hesap kimliğine geçirir.
+     * Cihazda bir eşleşme grubu varsa eski (anonim) üyelik yeni hesap kimliğine taşınır.
+     */
+    suspend fun adoptAccountSession(newUid: String, newIdToken: String, newRefreshToken: String, newExpiry: Instant) {
+        val previousUid = uid
+        uid = newUid
+        idToken = newIdToken
+        refreshToken = newRefreshToken
+        tokenExpiry = newExpiry
+        lastError = null
+        save()
+        bump()
+        if (inGroup && previousUid != null && previousUid != newUid) {
+            try {
+                migrateGroupMember(previousUid, newUid)
+            } catch (e: Exception) {
+                println("ÖTS: Grup üyeliği hesaba taşınamadı: $e")
+            }
+        }
+        if (inGroup) {
+            startPolling()
+            scope.launch { syncNow() }
+        }
+    }
+
+    private suspend fun migrateGroupMember(oldUid: String, newUid: String) {
+        val code = groupCode ?: return
+        try {
+            authed { headers ->
+                for (attempt in 0 until 4) {
+                    val doc = fetchGroup(headers, code) ?: return@authed
+                    val newMembers = doc.members.filter { it != oldUid }.toMutableList()
+                    if (!newMembers.contains(newUid)) newMembers.add(newUid)
+                    val newNames = doc.names.toMutableMap()
+                    val oldName = newNames.remove(oldUid)
+                    if (newNames[newUid].isNullOrBlank()) newNames[newUid] = oldName ?: effectiveName
+                    newNames.keys.retainAll(newMembers.toSet())
+                    if (newMembers == doc.members && newNames == doc.names) return@authed
+                    try {
+                        patchGroup(headers, code, doc.updateTime, members = newMembers, names = newNames)
+                        members = newNames
+                        return@authed
+                    } catch (e: HttpFailure) {
+                        if (isPreconditionFailed(e) && attempt < 3) continue
+                        throw e
+                    }
+                }
+            }
+        } catch (e: HttpFailure) {
+            throw SyncException(e.friendly)
+        }
+    }
+
+    /**
+     * Hesaptan çıkıldığında oturumu anonime çevirir. Grupta kalınmışsa hesap kimliği
+     * üyelikten çıkarılır; bir sonraki senkronizasyon anonim kimliği gruba ekler.
+     */
+    suspend fun detachAccountSession() {
+        val oldUid = uid
+        val code = groupCode
+        pollJob?.cancel()
+        pollJob = null
+        debounceJob?.cancel()
+        debounceJob = null
+        if (inGroup && oldUid != null && code != null && isConfigured) {
+            try {
+                authed { headers ->
+                    for (attempt in 0 until 3) {
+                        val doc = fetchGroup(headers, code) ?: return@authed
+                        val newMembers = doc.members.filter { it != oldUid }
+                        if (newMembers.size == doc.members.size) return@authed
+                        val newNames = doc.names.toMutableMap()
+                        newNames.remove(oldUid)
+                        newNames.keys.retainAll(newMembers.toSet())
+                        try {
+                            patchGroup(headers, code, doc.updateTime, members = newMembers, names = newNames)
+                            members = newNames
+                            return@authed
+                        } catch (e: HttpFailure) {
+                            if (isPreconditionFailed(e) && attempt < 2) continue
+                            throw e
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                println("ÖTS: Gruptaki hesap kimliği kaldırılamadı: $e")
+            }
+        }
+        uid = null
+        idToken = null
+        refreshToken = null
+        tokenExpiry = null
+        lastError = null
+        save()
+        bump()
+        if (inGroup) {
+            startPolling()
+            scope.launch { syncNow() }
+        }
+    }
+
+    /** Hesap yedekleme servisinin kimliği doğrulanmış Firestore istekleri için kullanılır. */
+    suspend fun <T> authedWithUid(action: suspend (headers: Map<String, String>, uid: String) -> T): T =
+        authed { headers -> action(headers, uid ?: throw SyncException("Oturum açılamadı.")) }
+
+    suspend fun getDocumentAuthed(path: String): JsonObject? = try {
+        authed { headers ->
+            try {
+                firestore(headers, "GET", "$baseUrl/$path")
+            } catch (e: HttpFailure) {
+                if (e.status == 404) null else throw e
+            }
+        }
+    } catch (e: HttpFailure) {
+        throw SyncException(e.friendly)
+    }
+
+    suspend fun patchDocumentAuthed(path: String, fields: Map<String, JsonElement>): JsonObject = try {
+        authed { headers ->
+            firestore(
+                headers,
+                "PATCH",
+                "$baseUrl/$path",
+                buildJsonObject { put("fields", JsonObject(fields)) },
+            )
+        }
+    } catch (e: HttpFailure) {
+        throw SyncException(e.friendly)
+    }
+
+    fun documentFields(doc: JsonObject): JsonObject = doc["fields"] as? JsonObject ?: buildJsonObject { }
+
+    fun readStringField(field: JsonElement?): String = readString(field)
+
+    fun readStringArrayField(field: JsonElement?): List<String> = readStringArray(field)
+
+    fun stringField(value: String): JsonObject = buildJsonObject { put("stringValue", value) }
+
+    fun stringArrayField(values: List<String>): JsonObject = encodeStringArray(values)
 
     // -------------------------------------------------------------- Grup işlemleri
 
@@ -432,6 +590,7 @@ class SyncService private constructor() {
         save()
         startPolling()
         bump()
+        AccountService.instance.requestBackup()
         return newCode
     }
 
@@ -484,6 +643,7 @@ class SyncService private constructor() {
         save()
         startPolling()
         bump()
+        AccountService.instance.requestBackup()
         syncNow()
     }
 
@@ -525,6 +685,12 @@ class SyncService private constructor() {
         save()
         store?.removeGroupHomeworks(code)
         bump()
+        // Hesap açıksa boş grup bilgisini hemen buluta yaz (eski grup koda geri katılmasın).
+        try {
+            AccountService.instance.syncNow()
+        } catch (e: Exception) {
+            println("ÖTS: Grup bilgisi hesaba kaydedilemedi: $e")
+        }
     }
 
     /**
@@ -555,6 +721,7 @@ class SyncService private constructor() {
         save()
         bump()
         requestSync()
+        AccountService.instance.requestBackup()
     }
 
     // ---------------------------------------------------------- Değişiklik yayını

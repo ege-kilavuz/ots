@@ -358,7 +358,7 @@ private fun HelpCard() {
                     StepText(
                         3,
                         "Sol menüden Build → Authentication → Get started → Sign-in method → " +
-                            "\"Anonymous\" seçeneğini seç → Enable (Etkinleştir) → Save.",
+                            "\"Anonymous\" ve \"Email/Password\" seçeneklerini Enable (Etkinleştir) → Save.",
                     )
                     StepText(
                         4,
@@ -367,32 +367,8 @@ private fun HelpCard() {
                     )
                     StepText(
                         5,
-                        "Firestore'da Rules sekmesine gel, mevcut kuralları silip aşağıdakini yapıştır ve Publish'e bas:",
+                        "Firestore'da Rules sekmesine gel, mevcut kuralları silip depodaki firestore.rules dosyasındaki kuralları yapıştır ve Publish'e bas.",
                     )
-                    Box(
-                        modifier = Modifier
-                            .padding(start = 32.dp, bottom = 12.dp)
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(scheme.surfaceContainerHighest.copy(alpha = 0.7f))
-                            .padding(10.dp),
-                    ) {
-                        Text(
-                            "rules_version = '2';\n" +
-                                "service cloud.firestore {\n" +
-                                "  match /databases/{database}/documents {\n" +
-                                "    match /groups/{code} {\n" +
-                                "      allow read, write: if request.auth != null;\n" +
-                                "    }\n" +
-                                "  }\n" +
-                                "}",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 12.sp,
-                                lineHeight = 16.2.sp,
-                            ),
-                        )
-                    }
                     StepText(
                         6,
                         "Sol üstteki ⚙ (Project settings) → General → aşağıda \"Your apps\" → " +
