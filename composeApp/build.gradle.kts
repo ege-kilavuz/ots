@@ -70,8 +70,8 @@ android {
         applicationId = "com.example.proje"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.0.4"
     }
 
     sourceSets["main"].manifest.srcFile("src/androidMain/AndroidManifest.xml")
@@ -125,7 +125,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "OTS"
-            packageVersion = "1.0.3"
+            packageVersion = "1.0.4"
             description = "ÖTS – Ödev Takip Sistemi"
             vendor = "ÖTS"
         }
