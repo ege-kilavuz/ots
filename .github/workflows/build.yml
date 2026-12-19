@@ -1,0 +1,126 @@
+name: Derleme ve Yayın
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Testler ve Android debug derlemesi
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@v4
+
+      - name: JDK 21 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Android SDK bileşenleri
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKMANAGER" ] || SDKMANAGER="$(command -v sdkmanager)"
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" >/dev/null
+
+      - name: Gradle izinlerini ver
+        run: chmod +x ./gradlew
+
+      - name: Masaüstü testleri ve Android debug derlemesi
+        run: ./gradlew :composeApp:desktopTest :composeApp:assembleDebug --console=plain --stacktrace
+
+      - name: Debug APK'yı yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ots-debug-apk
+          path: composeApp/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Test raporunu yükle
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ots-test-report
+          path: composeApp/build/reports/tests/desktopTest/
+          if-no-files-found: ignore
+
+  release:
+    name: Ön sürüm (debug APK) yayınla
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@v4
+
+      - name: Debug APK'yı indir
+        uses: actions/download-artifact@v4
+        with:
+          name: ots-debug-apk
+          path: dist
+
+      - name: Sürüm bilgisini oku
+        id: version
+        shell: bash
+        run: |
+          VERSION_NAME=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' composeApp/build.gradle.kts | head -n 1)
+          VERSION_CODE=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' composeApp/build.gradle.kts | head -n 1)
+          SHORT_SHA=$(echo "$GITHUB_SHA" | cut -c1-7)
+          APK_SOURCE=$(find dist -maxdepth 2 -name '*.apk' | head -n 1)
+          if [ -z "$VERSION_NAME" ] || [ -z "$APK_SOURCE" ]; then
+            echo "Sürüm adı ya da APK bulunamadı." >&2
+            exit 1
+          fi
+          APK_PATH="dist/OTS-${VERSION_NAME}-${SHORT_SHA}-debug.apk"
+          cp "$APK_SOURCE" "$APK_PATH"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "short_sha=$SHORT_SHA" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VERSION_NAME}-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "apk_path=$APK_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: GitHub Release oluştur (ön sürüm)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          SHORT_SHA: ${{ steps.version.outputs.short_sha }}
+          TAG: ${{ steps.version.outputs.tag }}
+          APK_PATH: ${{ steps.version.outputs.apk_path }}
+        run: |
+          TITLE="ÖTS v${VERSION_NAME} (${SHORT_SHA}) – Debug derleme"
+          NOTES=$(printf '%s\n' \
+            "**Sürüm:** v${VERSION_NAME} (versionCode ${VERSION_CODE})" \
+            "**Commit:** ${GITHUB_SHA}" \
+            "" \
+            "Bu sürüm, \`main\` dalına yapılan her push sonrasında GitHub Actions tarafından otomatik olarak derlenen **debug APK**'dır." \
+            "Testler (\`desktopTest\`) ve Android debug derlemesi (\`assembleDebug\`) başarıyla tamamlandığında yayınlanır." \
+            "" \
+            "- Android'e kurmak için aşağıdaki APK dosyasını indir." \
+            "- Ön sürüm (pre-release) olduğu için uygulama içi güncelleme denetimi kararlı sürümleri arar; bu derlemeler denetimde görünmez." \
+            "- İş akışı kaydı: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}")
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_PATH" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "$APK_PATH" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "$TITLE" \
+              --notes "$NOTES" \
+              --prerelease
+          fi

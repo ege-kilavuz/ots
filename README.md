@@ -12,15 +12,17 @@ Android telefon ve Windows bilgisayarda aynı kod tabanıyla çalışır.
 - **Hatırlatıcılar:** Her ödev için teslim tarihinden önce istediğin gün ve saatte yerel bildirim planlanır (varsayılan: 1 gün önce 19:00 ve teslim günü 09:00). Gecikmiş ödevler ve tamamlananlar için bildirim planlanmaz.
 - **Eşleşme (ortak ödev):** Arkadaşınla 6 karakterlik bir kodla aynı gruba katılırsın. "Eşleşme Ödevi Ekle" ile eklenen ödev gruptaki herkesin takvimine ve listesine düşer; yapılan düzenleme ve silmeler de eşitlenir. "Ödev Ekle" ile eklenenler sadece kendi cihazında kalır.
 - **Gruba özel dersler:** Maarif Modeli ders listesinde olmayan bir dersi, eşleşme grubunun ders listesine ekleyebilirsin. Eklenen ders gruptaki herkesin "Ödev Ekle" formunda öneri olarak görünür.
+- **Uygulama içi güncelleme:** Üst çubuktaki güncelleme simgesiyle açılan ekrandan GitHub'da yayınlanan yeni sürümler denetlenir. Güncelleme kaynağı olarak ana depo (`mustafacetinkol7070/ots`) ya da fork (`ege-kilavuz/ots`) seçilebilir; seçim cihazda `update.json` içinde saklanır. Android'de yeni APK indirilip kurulum ekranı açılır; masaüstünde sürüm sayfası açılır.
 - **Çevrimdışı çalışma:** Ödevler cihazda saklanır. İnternet yokken eklenen ortak ödevler bağlantı gelince otomatik olarak eşitlenir.
 
 ## Teknolojiler
 
 - Kotlin 2.1 + Compose Multiplatform (Android ve Desktop/JVM) - Material 3 arayüz
 - kotlinx.serialization - JSON veri saklama ve senkronizasyon biçimi
-- OkHttp - Firebase REST API üzerinden eşleşme senkronizasyonu (Firebase Authentication anonim oturum + Cloud Firestore)
-- Android: AlarmManager + NotificationManager (yerel bildirimler), ActivityResult (galeri/kamera), FileProvider
-- Masaüstü: Swing/JFileChooser (fotoğraf seçimi), AWT panosu
+- OkHttp - Firebase REST API üzerinden eşleşme senkronizasyonu (Firebase Authentication anonim oturum + Cloud Firestore) ve GitHub Releases API üzerinden uygulama içi güncelleme denetimi/indirme
+- GitHub Actions - her push/PR'da masaüstü testleri ve Android debug derlemesi; `main` dalına her push'ta ön sürüm (debug APK) yayını
+- Android: AlarmManager + NotificationManager (yerel bildirimler), ActivityResult (galeri/kamera), FileProvider (fotoğraf ve güncelleme APK'sı)
+- Masaüstü: Swing/JFileChooser (fotoğraf seçimi), AWT panosu, Desktop.browse
 
 Tüm uygulama kodu `composeApp/src/jvmCommonMain` altındadır; platforma özel kısımlar (bildirim, fotoğraf seçici, giriş noktaları, pano) `androidMain` ve `desktopMain` altında ayrılmıştır.
 
@@ -62,6 +64,21 @@ service cloud.firestore {
 }
 ```
 
+## Güncelleme ve yayın otomasyonu
+
+Uygulama içi güncelleme ekranı GitHub Releases API'sindeki en son **kararlı** sürümü denetler. Kaynak olarak ana depo (`mustafacetinkol7070/ots`) veya fork (`ege-kilavuz/ots`) seçilebilir; seçim `update.json` içinde tutulur. Sürüm karşılaştırması `AppConstants.kt` içindeki `kAppVersionName` ile yapılır.
+
+Sürüm yükseltirken şu değerleri birlikte güncelle:
+
+- `composeApp/build.gradle.kts`: `versionCode`, `versionName` ve masaüstü `packageVersion`
+- `composeApp/src/jvmCommonMain/kotlin/com/example/proje/AppConstants.kt`: `kAppVersionCode`, `kAppVersionName`
+
+`.github/workflows/build.yml` iş akışı:
+
+- Her `main` push'unda ve pull request'te: `:composeApp:desktopTest` ve `:composeApp:assembleDebug` çalışır; debug APK iş akışı eklentisi (artifact) olarak yüklenir.
+- `main` dalına yapılan her push sonrasında derleme başarılıysa: `v<versionName>-<kısaSHA>` etiketiyle **ön sürüm (pre-release)** GitHub Release oluşturulur ve debug APK (`OTS-<versionName>-<kısaSHA>-debug.apk`) eklenir. Aynı commit için iş akışı yeniden çalışırsa APK mevcut sürüme eklenir.
+- Ön sürümler uygulama içi güncelleme denetiminde (`/releases/latest`) görünmez; kararlı sürümler GitHub'da normal (pre-release olmayan) release olarak yayınlanmalıdır.
+
 ## Geliştirme
 
 Gradle 8.14.3 için JDK 21 gerekir (`JAVA_HOME` JDK 21 klasörüne ayarlanmalı ya da `-Dorg.gradle.java.home=<jdk21-yolu>` verilmeli). Android SDK yolu `local.properties` dosyasında (`sdk.dir=...`) belirtilir.
@@ -77,7 +94,7 @@ Gradle 8.14.3 için JDK 21 gerekir (`JAVA_HOME` JDK 21 klasörüne ayarlanmalı 
 
 ## Veri saklama
 
-Ödevler ve fotoğraflar cihazın belge klasörü altında `ots_data/` içinde tutulur (Android: uygulamanın kendi veri klasörü, Windows: `Belgeler\ots_data`). Eşleşme ayarları aynı klasördeki `sync.json` dosyasındadır.
+Ödevler ve fotoğraflar cihazın belge klasörü altında `ots_data/` içinde tutulur (Android: uygulamanın kendi veri klasörü, Windows: `Belgeler\ots_data`). Eşleşme ayarları aynı klasördeki `sync.json`, güncelleme kaynağı `update.json`, indirilen güncellemeler `updates/` klasöründe saklanır.
 
 ## Lisans
 

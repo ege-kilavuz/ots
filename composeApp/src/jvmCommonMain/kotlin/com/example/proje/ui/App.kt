@@ -10,11 +10,13 @@ import com.example.proje.data.HomeworkStore
 import com.example.proje.platform.PlatformBackHandler
 import com.example.proje.service.NotificationService
 import com.example.proje.service.SyncService
+import com.example.proje.service.UpdateService
 import java.time.LocalDate
 
 /** Uygulama içi ekranlar. */
 private sealed interface Route {
     data object Home : Route
+    data object Update : Route
     data class Detail(val id: String) : Route
     data class Form(
         val existingId: String? = null,
@@ -37,6 +39,7 @@ fun OtsApp() {
             sync.attachStore(store)
             sync.load()
             sync.start()
+            UpdateService.instance.load()
         }
     }
 
@@ -57,7 +60,10 @@ fun OtsApp() {
             onAdd = { push(Route.Form()) },
             onAddForDay = { day -> push(Route.Form(initialDate = day)) },
             onAddGroup = { push(Route.Form(groupMode = true)) },
+            onOpenUpdates = { push(Route.Update) },
         )
+
+        is Route.Update -> UpdatePage(onBack = { pop() })
 
         is Route.Detail -> HomeworkDetailPage(
             homeworkId = current.id,

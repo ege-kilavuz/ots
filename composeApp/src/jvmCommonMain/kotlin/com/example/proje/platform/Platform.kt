@@ -22,6 +22,7 @@ object AppPaths {
     val photosDir: File get() = File(root, "photos")
     val dataFile: File get() = File(root, "homeworks.json")
     val syncFile: File get() = File(root, "sync.json")
+    val updatesDir: File get() = File(root, "updates")
 }
 
 /** Yerel bildirim planlayıcı; Android'de AlarmManager, masaüstünde bildirim yok. */
@@ -60,3 +61,17 @@ expect fun loadImageBitmap(file: File): ImageBitmap?
 
 /** Panoya metin kopyalar. */
 expect fun copyToClipboard(text: String)
+
+/** Platformda APK indirip kurabilir mi (Android'de true, masaüstünde false)? */
+val supportsApkInstall: Boolean get() = isAndroidPlatform()
+
+expect fun isAndroidPlatform(): Boolean
+
+/**
+ * İndirilen APK dosyasını sistem güncelleyicisiyle açar.
+ * Başarılıysa null, aksi halde kullanıcıya gösterilecek hata metnini döndürür.
+ */
+expect fun installApkUpdate(file: File): String?
+
+/** Harici bağlantıyı tarayıcıda açar. */
+expect fun openExternalUrl(url: String): Boolean

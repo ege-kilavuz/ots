@@ -7,6 +7,14 @@ const val kAppName = "ÖTS"
 const val kAppLongName = "Ödev Takip Sistemi"
 
 /**
+ * Uygulama sürümü. `composeApp/build.gradle.kts` içindeki `versionName` /
+ * `versionCode` (ve masaüstü `packageVersion`) değerleriyle aynı tutulmalıdır;
+ * uygulama içi güncelleme denetimi bu değerleri kullanır.
+ */
+const val kAppVersionName = "1.0.2"
+const val kAppVersionCode = 3
+
+/**
  * Uygulamayla birlikte gelen sabit Firebase projesi.
  * Kullanıcıların eşleşme özelliği için Project ID / API Key girmesine gerek kalmaz.
  * (Web API anahtarı Firebase için gizli bir değer değildir; erişim Firestore
