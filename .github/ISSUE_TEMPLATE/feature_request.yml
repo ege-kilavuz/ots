@@ -1,0 +1,37 @@
+name: Özellik önerisi
+description: Yeni bir özellik ya da iyileştirme öner.
+title: "[Öneri] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Hangi sorun çözülsün?
+      description: Mevcut durumda yaşadığın problemi anlat.
+      placeholder: Örn. "Geçmiş ödevleri aylara göre ayıramıyorum."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Önerdiğin çözüm
+      description: Nasıl çalışmasını istersin? Mümkünse bir örnek akış yaz.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Düşündüğün alternatifler
+      description: Başka hangi çözümler aklına geldi? (İsteğe bağlı)
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Kontrol listesi
+      options:
+        - label: Bu öneriyi daha önce yapılmadığını mevcut issue'lara bakarak kontrol ettim.
+          required: true
