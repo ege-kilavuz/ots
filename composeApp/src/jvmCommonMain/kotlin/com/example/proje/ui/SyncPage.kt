@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Login
 import androidx.compose.material.icons.outlined.Logout
@@ -112,6 +113,7 @@ fun SyncPage() {
 
     var confirmLeave by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
+    var confirmSignOut by remember { mutableStateOf(false) }
 
     fun toast(message: String, error: Boolean = false) {
         scope.launch {
@@ -198,6 +200,10 @@ fun SyncPage() {
         account.signOut()
     }, "Hesaptan çıkıldı. Yerel ödevlerin cihazında kaldı.")
 
+    fun requestSignOut() {
+        if (sync.inGroup) confirmSignOut = true else signOutAccount()
+    }
+
     if (confirmLeave) {
         ConfirmDialog(
             title = "Eşleşmeden ayrıl?",
@@ -211,6 +217,22 @@ fun SyncPage() {
                     sync.leaveGroup()
                     code = ""
                 }, "Eşleşmeden ayrıldın.")
+            },
+        )
+    }
+
+    if (confirmSignOut) {
+        ConfirmDialog(
+            title = "Hesaptan çıkılsın mı?",
+            message = "Hesaptan çıkarken eşleşme grubundan da ayrılırsın ve bu gruptaki ortak ödevler bu cihazdan silinir. " +
+                "Arkadaşlarının ödevleri ve grubun kodu etkilenmez. Kişisel ödevlerin cihazında kalır; farklı bir hesapla giriş yaparsan " +
+                "buluttaki yedekler hesaba göre değişir.",
+            confirmLabel = "Çıkış yap",
+            confirmColor = scheme.error,
+            onDismiss = { confirmSignOut = false },
+            onConfirm = {
+                confirmSignOut = false
+                signOutAccount()
             },
         )
     }
@@ -248,15 +270,6 @@ fun SyncPage() {
                     .verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 150.dp),
             ) {
-                AccountSection(
-                    account = account,
-                    busy = busy,
-                    onSignIn = { e, p -> signInAccount(e, p) },
-                    onSignUp = { e, p -> signUpAccount(e, p) },
-                    onSyncNow = { syncBackupNow() },
-                    onSignOut = { signOutAccount() },
-                )
-                Spacer(Modifier.height(14.dp))
                 if (!sync.isConfigured) {
                     SetupSection(
                         name = name,
@@ -268,38 +281,66 @@ fun SyncPage() {
                         busy = busy,
                         onConnect = { connect() },
                     )
-                } else if (!sync.inGroup) {
-                    GroupChooser(
-                        name = name,
-                        onNameChange = { name = it },
-                        code = code,
-                        onCodeChange = { code = it.uppercase() },
-                        busy = busy,
-                        onSaveName = {
-                            run({ sync.setDisplayName(validName()) }, "Adın kaydedildi.")
-                        },
-                        onCreate = { createGroup() },
-                        onJoin = { joinGroup() },
-                        onReset = { confirmReset = true },
-                        showReset = !sync.hasBuiltInConfig,
-                    )
                 } else {
-                    GroupView(
-                        sync = sync,
-                        name = name,
-                        onNameChange = { name = it },
+                    AccountSection(
+                        account = account,
                         busy = busy,
-                        onSaveName = { saveName() },
-                        onSyncNow = { syncNowAndToast() },
-                        onLeave = { confirmLeave = true },
-                        onCopy = {
-                            val c = sync.currentGroupCode
-                            if (c != null) {
-                                copyToClipboard(c)
-                                toast("Eşleşme kodu kopyalandı: $c")
-                            }
-                        },
+                        onSignIn = { e, p -> signInAccount(e, p) },
+                        onSignUp = { e, p -> signUpAccount(e, p) },
+                        onSyncNow = { syncBackupNow() },
+                        onSignOut = { requestSignOut() },
                     )
+                    Spacer(Modifier.height(14.dp))
+                    if (!account.isSignedIn) {
+                        SyncCardBox {
+                            Column {
+                                SyncSectionHeader(Icons.Outlined.Lock, "Eşleşme için hesap gerekli")
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    "Bir eşleşme grubuna katılmak ya da yeni grup oluşturmak için yukarıdan hesap oluştur ya da giriş yap. " +
+                                        "Böylece ödevlerin ve eşleşmen telefon ile bilgisayar arasında da seninle birlikte gelir; " +
+                                        "uygulamayı silip yeniden yüklesen bile kaybolmaz.",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 13.sp,
+                                        lineHeight = 18.2.sp,
+                                        color = scheme.onSurfaceVariant,
+                                    ),
+                                )
+                            }
+                        }
+                    } else if (!sync.inGroup) {
+                        GroupChooser(
+                            name = name,
+                            onNameChange = { name = it },
+                            code = code,
+                            onCodeChange = { code = it.uppercase() },
+                            busy = busy,
+                            onSaveName = {
+                                run({ sync.setDisplayName(validName()) }, "Adın kaydedildi.")
+                            },
+                            onCreate = { createGroup() },
+                            onJoin = { joinGroup() },
+                            onReset = { confirmReset = true },
+                            showReset = !sync.hasBuiltInConfig,
+                        )
+                    } else {
+                        GroupView(
+                            sync = sync,
+                            name = name,
+                            onNameChange = { name = it },
+                            busy = busy,
+                            onSaveName = { saveName() },
+                            onSyncNow = { syncNowAndToast() },
+                            onLeave = { confirmLeave = true },
+                            onCopy = {
+                                val c = sync.currentGroupCode
+                                if (c != null) {
+                                    copyToClipboard(c)
+                                    toast("Eşleşme kodu kopyalandı: $c")
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }

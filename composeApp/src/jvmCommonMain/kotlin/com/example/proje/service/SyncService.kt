@@ -543,6 +543,9 @@ class SyncService private constructor() {
 
     /** Yeni bir eşleşme grubu oluşturur ve 6 karakterli kodu döndürür. */
     suspend fun createGroup(): String {
+        if (!AccountService.instance.isSignedIn) {
+            throw SyncException("Eşleşme grubu oluşturmak için önce hesap oluştur ya da giriş yap.")
+        }
         if (!isConfigured) {
             throw SyncException("Eşleşme için önce Firebase ayarlarını gir.")
         }
@@ -596,6 +599,9 @@ class SyncService private constructor() {
 
     /** Var olan bir eşleşmeye kod ile katılır. */
     suspend fun joinGroup(rawCode: String) {
+        if (!AccountService.instance.isSignedIn) {
+            throw SyncException("Eşleşme grubuna katılmak için önce hesap oluştur ya da giriş yap.")
+        }
         if (!isConfigured) {
             throw SyncException("Eşleşme için önce Firebase ayarlarını gir.")
         }

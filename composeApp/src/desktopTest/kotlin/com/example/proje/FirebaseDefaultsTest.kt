@@ -5,22 +5,27 @@ import com.example.proje.service.SyncService
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class FirebaseDefaultsTest {
     @Test
-    fun builtInFirebaseConfigIsConfiguredByDefault() {
-        assertTrue(kHasBuiltInFirebase)
-        assertEquals("ots-odev", kFirebaseProjectId)
+    fun blankBuiltInConfigShowsSetupUntilConfigured() {
+        assertEquals(kFirebaseProjectId.isNotBlank() && kFirebaseApiKey.isNotBlank(), kHasBuiltInFirebase)
 
         val dir = Files.createTempDirectory("ots-firebase-test").toFile()
         AppPaths.setRoot(dir)
         SyncService.instance.load()
 
-        assertTrue(SyncService.instance.isConfigured)
-        assertTrue(SyncService.instance.hasBuiltInConfig)
+        assertEquals(kHasBuiltInFirebase, SyncService.instance.isConfigured)
+        assertEquals(kHasBuiltInFirebase, SyncService.instance.hasBuiltInConfig)
         assertEquals(kFirebaseProjectId, SyncService.instance.projectIdValue)
         assertEquals(kFirebaseApiKey, SyncService.instance.apiKeyValue)
+
+        SyncService.instance.configure("yeni-proje", "yeni-anahtar")
+        assertTrue(SyncService.instance.isConfigured)
+        assertEquals("yeni-proje", SyncService.instance.projectIdValue)
+        assertEquals("yeni-anahtar", SyncService.instance.apiKeyValue)
     }
 
     @Test
@@ -33,7 +38,7 @@ class FirebaseDefaultsTest {
 
         assertEquals(kFirebaseProjectId, SyncService.instance.projectIdValue)
         assertEquals(kFirebaseApiKey, SyncService.instance.apiKeyValue)
-        assertTrue(SyncService.instance.isConfigured)
+        assertEquals(kHasBuiltInFirebase, SyncService.instance.isConfigured)
     }
 
     @Test
@@ -41,10 +46,15 @@ class FirebaseDefaultsTest {
         val dir = Files.createTempDirectory("ots-firebase-test").toFile()
         AppPaths.setRoot(dir)
         SyncService.instance.load()
+        SyncService.instance.configure("gecici-proje", "gecici-anahtar")
         SyncService.instance.resetConfig()
 
         assertEquals(kFirebaseProjectId, SyncService.instance.projectIdValue)
         assertEquals(kFirebaseApiKey, SyncService.instance.apiKeyValue)
-        assertTrue(SyncService.instance.isConfigured)
+        assertEquals(kHasBuiltInFirebase, SyncService.instance.isConfigured)
+        if (!kHasBuiltInFirebase) {
+            assertFalse(SyncService.instance.isConfigured)
+            assertFalse(SyncService.instance.hasBuiltInConfig)
+        }
     }
 }

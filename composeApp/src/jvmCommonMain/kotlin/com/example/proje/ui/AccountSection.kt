@@ -149,6 +149,7 @@ internal fun AccountSection(
             Spacer(Modifier.height(6.dp))
             Text(
                 "Hesap oluşturursan kişisel ödevlerin ve eşleşme grubun bulutta yedeklenir. " +
+                    "Eşleşme grubuna katılmak için hesap zorunludur. " +
                     "Telefon ile bilgisayarda aynı e-postayla giriş yapabilir; uygulamayı silip yeniden yüklesen bile ödevlerini ve eşleşmeni kaybetmezsin.",
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.2.sp, color = scheme.onSurfaceVariant),
             )

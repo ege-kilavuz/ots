@@ -265,23 +265,34 @@ class AccountService private constructor() {
         bump()
     }
 
-    /** Hesaptan çıkar; cihazdaki yerel ödevler silinmez, eşleşme anonim oturumla sürer. */
+    /**
+     * Hesaptan çıkar; cihazdaki kişisel ödevler silinmez. Eşleşme grubundayken
+     * gruptan ayrılır (grup artık hesap gerektirir), oturum anonime döner.
+     */
     suspend fun signOut() {
         pollJob?.cancel()
         pollJob = null
         debounceJob?.cancel()
         debounceJob = null
+        try {
+            if (!syncing) performBackupSync(restoreGroup = false)
+        } catch (e: Exception) {
+            println("ÖTS: Çıkış öncesi yedekleme başarısız: $e")
+        }
+        try {
+            if (sync?.inGroup == true) {
+                sync?.leaveGroup()
+            } else {
+                sync?.detachAccountSession()
+            }
+        } catch (e: Exception) {
+            println("ÖTS: Hesap oturumu kapatılırken hata: $e")
+        }
         accountUid = null
         email = null
         lastError = null
         lastSyncAt = null
         save()
-        bump()
-        try {
-            sync?.detachAccountSession()
-        } catch (e: Exception) {
-            println("ÖTS: Hesap oturumu kapatılırken hata: $e")
-        }
         bump()
     }
 
