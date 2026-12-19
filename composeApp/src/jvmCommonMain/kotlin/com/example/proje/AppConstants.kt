@@ -15,15 +15,15 @@ const val kAppVersionName = "1.0.6"
 const val kAppVersionCode = 7
 
 /**
- * Uygulamayla birlikte gelen sabit Firebase projesi.
- * Yeni Firebase projesi kurulduktan sonra buraya proje kimliği ve Web API
- * anahtarı yazılır; kullanıcıların ayar girmesine gerek kalmaz. Boş bırakılırsa
- * uygulama **Eşleşme** sekmesinde Firebase kurulum ekranını gösterir.
+ * Uygulamayla birlikte gelen sabit Firebase projesi (`ots-odev`).
+ * Kullanıcıların eşleşme ve hesap özelliği için Project ID / API Key girmesine
+ * gerek kalmaz. Boş bırakılırsa uygulama **Eşleşme** sekmesinde Firebase
+ * kurulum ekranını gösterir.
  * (Web API anahtarı Firebase için gizli bir değer değildir; erişim Firestore
  * güvenlik kurallarıyla korunur.)
  */
-const val kFirebaseProjectId = ""
-const val kFirebaseApiKey = ""
+const val kFirebaseProjectId = "ots-odev-83cd8"
+const val kFirebaseApiKey = "AIzaSyD9y7QJ8aIBj8DTqPMgWj0vrqgRB1Kbyqg"
 
 /** Uygulamada sabit bir Firebase projesi tanımlı mı? */
 val kHasBuiltInFirebase: Boolean = kFirebaseProjectId.isNotBlank() && kFirebaseApiKey.isNotBlank()
