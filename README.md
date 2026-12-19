@@ -29,9 +29,15 @@ Tüm uygulama kodu `composeApp/src/jvmCommonMain` altındadır; platforma özel 
 
 ## Eşleşme (Firebase) yapılandırması
 
-> **Durum:** Eski `ots-odev` Firebase projesi silindi. Yeni proje kurulup `AppConstants.kt` içindeki `kFirebaseProjectId` / `kFirebaseApiKey` doldurulana kadar uygulama **Eşleşme** sekmesinde Firebase kurulum ekranını gösterir; eşleşme ve hesap özellikleri bu bilgiler girilmeden çalışmaz.
+Eşleşme ve hesap özellikleri uygulamayla birlikte gelen **ots-odev** Firebase projesini (`ots-odev-83cd8`) kullanır. Kullanıcıların Project ID veya API Key girmesine gerek yoktur.
 
-### Sıfırdan Firebase kurulumu
+Proje yapılandırması:
+
+- **Authentication:** Anonymous (anonim) ve **Email/Password** (e-posta/şifre) oturum açma etkin.
+- **Cloud Firestore:** `(default)` veritabanı `eur3` (Avrupa) konumunda, Spark (ücretsiz) planında. Güvenlik kuralları `firestore.rules` dosyasındaki güncel kurallardır (`groups/{code}` ve `users/{uid}`).
+- **Web uygulaması:** `OTS` adıyla kayıtlı; `projectId` ve `apiKey` `AppConstants.kt` içine gömülüdür.
+
+### Sıfırdan Firebase kurulumu (yeni proje gerekirse)
 
 1. https://console.firebase.google.com → **Create a project** (ör. `ots-odev-yeni`) → Google Analytics'i kapat → Create.
 2. **Build → Authentication → Get started → Sign-in method**:
