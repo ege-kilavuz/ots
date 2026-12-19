@@ -74,3 +74,7 @@ Gradle 8.14.3 için JDK 21 gerekir (`JAVA_HOME` JDK 21 klasörüne ayarlanmalı 
 ## Veri saklama
 
 Ödevler ve fotoğraflar cihazın belge klasörü altında `ots_data/` içinde tutulur (Android: uygulamanın kendi veri klasörü, Windows: `Belgeler\ots_data`). Eşleşme ayarları aynı klasördeki `sync.json` dosyasındadır.
+
+## Lisans
+
+Bu proje [MIT Lisansı](LICENSE) ile lisanslanmıştır.
