@@ -83,6 +83,7 @@ Bir PR'ın birleşebilmesi için:
 - Yeni bağımlılık eklemeden önce mevcutları kullanmayı tercih et.
 - Kullanıcıya görünen tüm metinler Türkçe ve mevcut üslupla uyumlu olmalı.
 - Kişisel veri, anahtar veya sır içeren dosyaları commit'leme.
+- Arayüz değişikliklerinde [ACCESSIBILITY.md](ACCESSIBILITY.md) kurallarına uy.
 
 ## Commit mesajları
 
