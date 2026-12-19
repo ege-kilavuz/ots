@@ -11,6 +11,7 @@ Android telefon ve Windows bilgisayarda aynı kod tabanıyla çalışır.
 - **Ödev listesi:** Gecikmiş, Bugün, Önümüzdeki 7 Gün, Daha Sonra ve Tamamlananlar bölümleri; Türkçe harf duyarlı olmayan arama.
 - **Hatırlatıcılar:** Her ödev için teslim tarihinden önce istediğin gün ve saatte yerel bildirim planlanır (varsayılan: 1 gün önce 19:00 ve teslim günü 09:00). Gecikmiş ödevler ve tamamlananlar için bildirim planlanmaz.
 - **Eşleşme (ortak ödev):** Arkadaşınla 6 karakterlik bir kodla aynı gruba katılırsın. "Eşleşme Ödevi Ekle" ile eklenen ödev gruptaki herkesin takvimine ve listesine düşer; yapılan düzenleme ve silmeler de eşitlenir. "Ödev Ekle" ile eklenenler sadece kendi cihazında kalır.
+- **Gruba özel dersler:** Maarif Modeli ders listesinde olmayan bir dersi, eşleşme grubunun ders listesine ekleyebilirsin. Eklenen ders gruptaki herkesin "Ödev Ekle" formunda öneri olarak görünür.
 - **Çevrimdışı çalışma:** Ödevler cihazda saklanır. İnternet yokken eklenen ortak ödevler bağlantı gelince otomatik olarak eşitlenir.
 
 ## Teknolojiler
@@ -45,13 +46,16 @@ service cloud.firestore {
       allow read: if request.auth != null && code.matches('^[A-Z2-9]{6}$');
       allow create, update: if request.auth != null
         && code.matches('^[A-Z2-9]{6}$')
-        && request.resource.data.keys().hasOnly(['members', 'names', 'itemsJson'])
+        && request.resource.data.keys().hasOnly(['members', 'names', 'itemsJson', 'subjects'])
         && request.resource.data.members is list
         && request.resource.data.members.size() <= 10
         && request.resource.data.names is map
         && request.resource.data.names.size() <= 10
         && request.resource.data.itemsJson is string
-        && request.resource.data.itemsJson.size() <= 500000;
+        && request.resource.data.itemsJson.size() <= 500000
+        && (!('subjects' in request.resource.data)
+            || (request.resource.data.subjects is list
+                && request.resource.data.subjects.size() <= 100));
       allow delete: if request.auth != null;
     }
   }
