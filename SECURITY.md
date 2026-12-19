@@ -12,14 +12,14 @@
 ## Açık nasıl bildirilir
 
 1. **GitHub özel bildirimi (tercih edilen):** Deponun **Security** sekmesi → **Report a vulnerability**. Bildirim yalnızca bakımcıya görünür.
-2. **E-posta:** `egela7863@gmail.com` — konu satırına `[SECURITY] ÖTS` yaz.
+2. **E-posta:** `egela7863@gmail.com` veya `mustafacetinkol7070@gmail.com` — konu satırına `[SECURITY] ÖTS` yaz.
 
 Bildirimde şunları eklemen işi hızlandırır: etkilenen sürüm (APK/masaüstü), adımlar, beklenen ve gerçek davranış, varsa ekran görüntüsü veya kavram kanıtı.
 
 ## Yanıt süresi
 
-- Bildirimi **7 gün içinde** yanıtlamaya çalışıyorum.
-- Düzeltme yayınlandığında, isteğine göre adını anarım ya da anonim kalırım.
+- Bildirimi **7 gün içinde** yanıtlamaya çalışıyoruz.
+- Düzeltme yayınlandığında, isteğine göre adını anarız ya da anonim kalırız.
 
 ## Kapsam
 
