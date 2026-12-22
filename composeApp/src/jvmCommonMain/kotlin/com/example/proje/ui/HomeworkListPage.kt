@@ -56,6 +56,7 @@ import com.example.proje.model.Reminder
 import com.example.proje.model.defaultReminders
 import com.example.proje.model.newId
 import com.example.proje.platform.rememberSpeechInputLauncher
+import com.example.proje.service.computeStats
 import com.example.proje.service.parseQuickAdd
 import com.example.proje.util.daysFromToday
 import com.example.proje.util.today
@@ -65,6 +66,7 @@ fun HomeworkListPage(
     store: HomeworkStore,
     onAdd: () -> Unit,
     onOpenDetail: (String) -> Unit,
+    onOpenStats: () -> Unit = {},
 ) {
     store.version
     val scheme = MaterialTheme.colorScheme
@@ -96,22 +98,39 @@ fun HomeworkListPage(
         }
     }
     val normQuery = normalize(query)
+    val base = today()
 
     if (store.all.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Box(Modifier.widthIn(max = 760.dp)) {
-                EmptyState(
-                    icon = Icons.Outlined.Assignment,
-                    title = "Henüz ödev yok",
-                    message = "İlk ödevini eklemek için butona dokun. Teslim tarihi yaklaşınca seni hatırlatacağım. " +
-                        "Arkadaşlarınla ortak ödev için \"Eşleşme Ödevi Ekle\" butonunu kullanabilirsin.",
-                    actionLabel = "Ödev Ekle",
-                    onAction = onAdd,
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 760.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 170.dp),
+            ) {
+                WelcomeHome(
+                    onAdd = onAdd,
+                    onQuickAdd = { raw -> submitQuick(raw) },
+                    onAddSamples = { addSampleHomeworks(store) },
+                    onOpenStats = onOpenStats,
+                    quickAddBar = {
+                        QuickAddBar(
+                            value = quickInput,
+                            onValueChange = { quickInput = it },
+                            onAdd = { submitQuick(quickInput) },
+                            speechAvailable = speech.isAvailable,
+                            onSpeech = { speech.start() },
+                        )
+                    },
                 )
             }
         }
         return
     }
+
+    val stats = remember(store.version, base) { computeStats(store.all, base) }
+    val heroTodayItems = remember(store.version, base) { store.forDay(base) }
 
     fun filter(items: List<Homework>): List<Homework> {
         if (normQuery.isEmpty()) return items
@@ -159,6 +178,14 @@ fun HomeworkListPage(
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 170.dp),
         ) {
+            if (!hasQuery) {
+                HomeHero(
+                    stats = stats,
+                    todayItems = heroTodayItems,
+                    onOpenStats = onOpenStats,
+                )
+                Spacer(Modifier.height(14.dp))
+            }
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },

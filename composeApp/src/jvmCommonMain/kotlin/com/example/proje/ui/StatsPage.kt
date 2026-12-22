@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -53,10 +54,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.proje.data.AccentPalette
 import com.example.proje.data.AppSettings
 import com.example.proje.data.HomeworkStore
 import com.example.proje.data.ThemeMode
@@ -312,6 +315,48 @@ fun StatsPage(onBack: () -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 OtsCard(padding = PaddingValues(14.dp)) {
                     Column {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(68.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(settings.accent.gradientStart, settings.accent.gradientEnd),
+                                    ),
+                                ),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        "Canlı görünüm",
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.W800,
+                                            color = Color.White,
+                                        ),
+                                    )
+                                    Text(
+                                        "Seçtiğin renk kartlara, grafiklere ve menülere yansır.",
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontSize = 12.sp,
+                                            color = Color.White.copy(alpha = 0.88f),
+                                        ),
+                                    )
+                                }
+                                Spacer(Modifier.width(8.dp))
+                                Icon(
+                                    Icons.Outlined.DarkMode,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(28.dp),
+                                    tint = Color.White.copy(alpha = 0.9f),
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
                         Text(
                             "Tema",
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.W700),
@@ -328,6 +373,59 @@ fun StatsPage(onBack: () -> Unit) {
                                     label = { Text(mode.label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp)) },
                                 )
                             }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            "Vurgu rengi",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.W700),
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            "Uygulamanın ana rengini ve gradyanlarını kişiselleştir.",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, color = scheme.onSurfaceVariant),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            for (palette in AccentPalette.entries) {
+                                FilterChip(
+                                    selected = settings.accent == palette,
+                                    onClick = { settings.updateAccent(palette) },
+                                    label = { Text(palette.label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp)) },
+                                    leadingIcon = {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    Brush.linearGradient(
+                                                        listOf(palette.gradientStart, palette.gradientEnd),
+                                                    ),
+                                                ),
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    "Canlı efektler",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.W700),
+                                )
+                                Text(
+                                    "Karşılama kartındaki parıltılar ve yumuşak hareketler.",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, color = scheme.onSurfaceVariant),
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Switch(
+                                checked = settings.livelyAnimations,
+                                onCheckedChange = { settings.updateLivelyAnimations(it) },
+                            )
                         }
                     }
                 }

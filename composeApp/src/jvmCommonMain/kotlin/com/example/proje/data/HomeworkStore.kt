@@ -251,6 +251,14 @@ class HomeworkStore private constructor() {
         persist()
     }
 
+    /** Birden fazla ödevi tek seferde ekler (örnek ödevler gibi toplu eklemeler için). */
+    fun addHomeworks(homeworks: List<Homework>) {
+        if (homeworks.isEmpty()) return
+        items.addAll(homeworks)
+        notifyAndSync()
+        persist()
+    }
+
     fun updateHomework(
         homework: Homework,
         newPhotoSourcePath: String? = null,

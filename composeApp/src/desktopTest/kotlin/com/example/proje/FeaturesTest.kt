@@ -1,5 +1,6 @@
 package com.example.proje
 
+import com.example.proje.data.AccentPalette
 import com.example.proje.model.Homework
 import com.example.proje.model.HomeworkComment
 import com.example.proje.model.Priority
@@ -7,6 +8,7 @@ import com.example.proje.model.Subtask
 import com.example.proje.service.buildStudyPlan
 import com.example.proje.service.computeStats
 import com.example.proje.service.parseQuickAdd
+import com.example.proje.ui.greetingText
 import com.example.proje.util.buildCalendarIcs
 import com.example.proje.util.buildHomeworkIcs
 import com.example.proje.util.buildHomeworkShareText
@@ -209,6 +211,22 @@ class FeaturesTest {
         )
         assertTrue(weekly.contains("[Fizik] Fizik ödevi (öncelikli)"))
         assertTrue(weekly.contains("Matematik, sayfa 45; test"))
+    }
+
+    @Test
+    fun accentPaletteKeysAreUniqueAndUnknownFallsBackToViolet() {
+        assertEquals(AccentPalette.entries.size, AccentPalette.entries.map { it.key }.distinct().size)
+        assertEquals(AccentPalette.OCEAN, AccentPalette.fromKey("ocean"))
+        assertEquals(AccentPalette.entries.size, AccentPalette.entries.map { it.label }.distinct().size)
+        assertEquals(AccentPalette.VIOLET, AccentPalette.fromKey("bilinmeyen"))
+        assertEquals(AccentPalette.VIOLET, AccentPalette.fromKey(null))
+    }
+
+    @Test
+    fun greetingChangesByTimeOfDayAndUsesDisplayName() {
+        assertEquals("Günaydın 👋", greetingText(8, ""))
+        assertEquals("İyi günler, Ege 👋", greetingText(14, "Ege"))
+        assertEquals("İyi akşamlar, Ali 👋", greetingText(21, "Ali"))
     }
 }
 

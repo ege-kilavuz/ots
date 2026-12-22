@@ -85,12 +85,21 @@ fun HomeShell(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
+    var initialTabChosen by remember { mutableStateOf(false) }
 
     // Depo ve servis değişikliklerine abone ol.
     store.version
     sync.version
     val overdueCount = store.overdue.size
     val inGroup = sync.inGroup
+
+    // İlk açılışta boş uygulama karşılama ekranıyla (Ödevler sekmesi) karşılaşsın.
+    LaunchedEffect(store.loaded, store.version) {
+        if (!initialTabChosen && store.loaded) {
+            initialTabChosen = true
+            if (store.all.isEmpty()) index = 1
+        }
+    }
 
     fun showSnack(message: String, error: Boolean = false) {
         scope.launch {
@@ -297,6 +306,7 @@ fun HomeShell(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(luminousBackground())
                 .padding(padding),
         ) {
             when (index) {
@@ -310,6 +320,7 @@ fun HomeShell(
                     store = store,
                     onAdd = onAdd,
                     onOpenDetail = onOpenDetail,
+                    onOpenStats = onOpenStats,
                 )
                 else -> SyncPage()
             }

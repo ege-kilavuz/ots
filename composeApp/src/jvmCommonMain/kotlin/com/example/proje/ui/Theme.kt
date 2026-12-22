@@ -1,13 +1,20 @@
 package com.example.proje.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import com.example.proje.data.AccentPalette
 import com.example.proje.data.AppSettings
 import com.example.proje.data.ThemeMode
 import com.example.proje.model.Priority
@@ -120,6 +127,46 @@ private fun normalizedSubjectKey(value: String): String = value
     .replace(Regex("\\s+"), " ")
     .trim()
 
+/** Seçili vurgu rengi; gradyanlar ve özel görseller buradan beslenir. */
+val LocalAccentPalette = staticCompositionLocalOf { AccentPalette.VIOLET }
+
+private fun lightSchemeFor(palette: AccentPalette): ColorScheme = OtsLightColorScheme.copy(
+    primary = palette.primaryLight,
+    onPrimary = Color.White,
+    primaryContainer = lerp(Color.White, palette.primaryLight, 0.18f),
+    onPrimaryContainer = lerp(palette.primaryLight, Color.Black, 0.32f),
+    inversePrimary = palette.primaryDark,
+    tertiary = palette.secondaryLight,
+    onTertiary = Color.White,
+    tertiaryContainer = lerp(Color.White, palette.secondaryLight, 0.18f),
+    onTertiaryContainer = lerp(palette.secondaryLight, Color.Black, 0.32f),
+)
+
+private fun darkSchemeFor(palette: AccentPalette): ColorScheme = OtsDarkColorScheme.copy(
+    primary = palette.primaryDark,
+    onPrimary = lerp(palette.primaryDark, Color.Black, 0.72f),
+    primaryContainer = lerp(OtsDarkColorScheme.surface, palette.primaryLight, 0.42f),
+    onPrimaryContainer = lerp(Color.White, palette.primaryDark, 0.18f),
+    inversePrimary = palette.primaryLight,
+    tertiary = palette.secondaryDark,
+    onTertiary = lerp(palette.secondaryDark, Color.Black, 0.72f),
+    tertiaryContainer = lerp(OtsDarkColorScheme.surface, palette.secondaryLight, 0.42f),
+    onTertiaryContainer = lerp(Color.White, palette.secondaryDark, 0.18f),
+)
+
+/** Seçili vurgu renginin canlı gradyanı. */
+@Composable
+fun accentBrush(): Brush {
+    val palette = LocalAccentPalette.current
+    return remember(palette) {
+        Brush.linearGradient(listOf(palette.gradientStart, palette.gradientEnd))
+    }
+}
+
+/** Seçili tema koyu mu? */
+@Composable
+fun isDarkScheme(): Boolean = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+
 /** Ders adına göre her zaman aynı rengi döndürür. */
 fun subjectColor(subject: String): Color {
     val key = normalizedSubjectKey(if (subject.isBlank()) "Genel" else subject)
@@ -158,10 +205,16 @@ fun OtsTheme(content: @Composable () -> Unit) {
         ThemeMode.LIGHT -> false
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
+    val palette = settings.accent
+    val scheme = remember(palette, dark) {
+        if (dark) darkSchemeFor(palette) else lightSchemeFor(palette)
+    }
     applySystemBarStyle(dark)
-    MaterialTheme(
-        colorScheme = if (dark) OtsDarkColorScheme else OtsLightColorScheme,
-        typography = Typography(),
-        content = content,
-    )
+    CompositionLocalProvider(LocalAccentPalette provides palette) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = Typography(),
+            content = content,
+        )
+    }
 }
