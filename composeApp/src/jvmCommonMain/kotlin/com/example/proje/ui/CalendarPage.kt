@@ -1,5 +1,6 @@
 package com.example.proje.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -24,15 +26,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,8 +52,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,6 +84,29 @@ fun CalendarPage(
     val now = remember { today() }
     var displayedMonth by remember { mutableStateOf(now.withDayOfMonth(1)) }
     var selectedDay by remember { mutableStateOf(now) }
+    var celebrationTrigger by remember { mutableStateOf(0) }
+    var celebrationMessage by remember { mutableStateOf("") }
+
+    if (store.all.isEmpty()) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 760.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 170.dp),
+            ) {
+                CalendarWelcome(
+                    onAdd = { onAddForDay(today()) },
+                    onAddSamples = { addSampleHomeworks(store) },
+                )
+            }
+        }
+        return
+    }
 
     val grouped = remember(store.version) {
         val map = HashMap<String, MutableList<Homework>>()
@@ -193,11 +224,152 @@ fun CalendarPage(
                         HomeworkCard(
                             homework = hw,
                             onTap = { onOpenDetail(hw.id) },
-                            onToggleDone = { store.toggleDone(hw.id) },
+                            onToggleDone = {
+                                val wasDone = hw.isDone
+                                store.toggleDone(hw.id)
+                                if (!wasDone) {
+                                    celebrationMessage = completionCelebrationMessage(store)
+                                    celebrationTrigger += 1
+                                }
+                            },
+                            onReschedule = { newDate -> store.rescheduleHomework(hw.id, newDate) },
                         )
                     }
                 }
             }
+        }
+        CelebrationOverlay(
+            trigger = celebrationTrigger,
+            message = celebrationMessage,
+            onFinished = { celebrationTrigger = 0 },
+        )
+    }
+}
+
+/** Henüz hiç ödevi olmayan kullanıcı için sıcak takvim karşılaması. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CalendarWelcome(
+    onAdd: () -> Unit,
+    onAddSamples: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(accentBrush()),
+    ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.18f)))),
+        )
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(68.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color.White.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.DateRange,
+                    contentDescription = null,
+                    modifier = Modifier.size(36.dp),
+                    tint = Color.White,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Takvimin hazır! 📅",
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.W800,
+                    color = Color.White,
+                ),
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "İlk ödevini ekleyince günler renklenmeye başlayacak. Teslim tarihleri, gecikmiş uyarıları ve haftalık planın burada tek bakışta görünecek.",
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 13.5.sp,
+                    color = Color.White.copy(alpha = 0.9f),
+                    lineHeight = 19.sp,
+                ),
+            )
+            Spacer(Modifier.height(18.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = onAdd,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White,
+                        contentColor = Color(0xFF2B2545),
+                    ),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("İlk ödevini ekle", fontWeight = FontWeight.W700)
+                }
+                OutlinedButton(
+                    onClick = onAddSamples,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.55f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    Icon(Icons.Outlined.Star, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Örnek ödevlerle dene", fontWeight = FontWeight.W700)
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(18.dp))
+    SectionTitle(Icons.Rounded.DateRange, "Takvimde seni neler bekliyor?")
+    Spacer(Modifier.height(10.dp))
+    OtsCard(padding = PaddingValues(14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            CalendarWelcomeRow(Icons.Rounded.Today, "Bugünün ödevleri", "Bugün teslim edilecekler turuncu vurguyla görünür.")
+            CalendarWelcomeRow(Icons.Rounded.Warning, "Gecikmiş uyarısı", "Tarihi geçen ödevler kırmızı işaretlenir, tek dokunuşla erteleyebilirsin.")
+            CalendarWelcomeRow(Icons.Outlined.EventAvailable, "Günlük plan", "Bir güne dokun; o güne ait ödevleri gör veya yeni ödev ekle.")
+        }
+    }
+}
+
+@Composable
+private fun CalendarWelcomeRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    desc: String,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(scheme.primaryContainer.copy(alpha = 0.7f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(19.dp), tint = scheme.primary)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.W700))
+            Text(
+                desc,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, color = scheme.onSurfaceVariant, lineHeight = 17.sp),
+            )
         }
     }
 }

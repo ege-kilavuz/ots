@@ -1,6 +1,8 @@
 package com.example.proje.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Assignment
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.proje.data.HomeworkStore
 import com.example.proje.model.Homework
+import com.example.proje.model.Priority
 import com.example.proje.model.Reminder
 import com.example.proje.model.defaultReminders
 import com.example.proje.model.newId
@@ -72,6 +75,9 @@ fun HomeworkListPage(
     val scheme = MaterialTheme.colorScheme
     var query by remember { mutableStateOf("") }
     var quickInput by remember { mutableStateOf("") }
+    var activeFilter by remember { mutableStateOf(HomeworkFilter.ALL) }
+    var celebrationTrigger by remember { mutableStateOf(0) }
+    var celebrationMessage by remember { mutableStateOf("") }
 
     fun submitQuick(raw: String) {
         val parsed = parseQuickAdd(raw, today()) ?: return
@@ -133,21 +139,39 @@ fun HomeworkListPage(
     val heroTodayItems = remember(store.version, base) { store.forDay(base) }
 
     fun filter(items: List<Homework>): List<Homework> {
-        if (normQuery.isEmpty()) return items
-        return items.filter {
-            normalize(it.title).contains(normQuery) ||
-                normalize(it.subject).contains(normQuery) ||
-                normalize(it.note).contains(normQuery) ||
-                it.subtasks.any { s -> normalize(s.text).contains(normQuery) } ||
-                it.questions.any { q ->
+        return items.filter { hw ->
+            val matchesFilter = when (activeFilter) {
+                HomeworkFilter.ALL -> true
+                HomeworkFilter.TODAY -> hw.dueDate == base
+                HomeworkFilter.OVERDUE -> !hw.isDone && hw.dueDate.isBefore(base)
+                HomeworkFilter.WEEK -> !hw.isDone && !hw.dueDate.isBefore(base) && !hw.dueDate.isAfter(base.plusDays(7))
+                HomeworkFilter.HIGH -> !hw.isDone && hw.priority == Priority.HIGH
+            }
+            if (!matchesFilter) return@filter false
+            if (normQuery.isEmpty()) return@filter true
+            normalize(hw.title).contains(normQuery) ||
+                normalize(hw.subject).contains(normQuery) ||
+                normalize(hw.note).contains(normQuery) ||
+                hw.subtasks.any { s -> normalize(s.text).contains(normQuery) } ||
+                hw.questions.any { q ->
                     normalize(q.question).contains(normQuery) || normalize(q.answer).contains(normQuery)
                 }
+        }
+    }
+
+    fun toggleDoneWithCelebration(hw: Homework) {
+        val wasDone = hw.isDone
+        store.toggleDone(hw.id)
+        if (!wasDone) {
+            celebrationMessage = completionCelebrationMessage(store, base)
+            celebrationTrigger += 1
         }
     }
 
     val pending = filter(store.pending)
     val completed = filter(store.completed)
     val hasQuery = query.trim().isNotEmpty()
+    val hasActiveFilter = activeFilter != HomeworkFilter.ALL
     val overdue = ArrayList<Homework>()
     val todayItems = ArrayList<Homework>()
     val weekItems = ArrayList<Homework>()
@@ -178,7 +202,7 @@ fun HomeworkListPage(
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 170.dp),
         ) {
-            if (!hasQuery) {
+            if (!hasQuery && !hasActiveFilter) {
                 HomeHero(
                     stats = stats,
                     todayItems = heroTodayItems,
@@ -219,11 +243,33 @@ fun HomeworkListPage(
                     unfocusedBorderColor = scheme.outlineVariant.copy(alpha = 0.6f),
                 ),
             )
-            if (hasQuery) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (filter in HomeworkFilter.entries) {
+                    FilterChip(
+                        selected = activeFilter == filter,
+                        onClick = { activeFilter = filter },
+                        label = {
+                            Text(
+                                filter.label,
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                            )
+                        },
+                    )
+                }
+            }
+            if (hasQuery || hasActiveFilter) {
                 Text(
-                    if (totalFound == 0) "Aramanla eşleşen ödev yok"
-                    else "\"${query.trim()}\" için $totalFound sonuç",
-                    modifier = Modifier.padding(top = 10.dp, start = 4.dp, bottom = 4.dp),
+                    when {
+                        totalFound == 0 && hasQuery -> "Aramanla eşleşen ödev yok"
+                        totalFound == 0 -> "Bu filtreye uygun ödev yok"
+                        hasQuery -> "\"${query.trim()}\" için $totalFound sonuç"
+                        else -> "${activeFilter.label} • $totalFound ödev"
+                    },
+                    modifier = Modifier.padding(top = 6.dp, start = 4.dp, bottom = 2.dp),
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, color = scheme.onSurfaceVariant),
                 )
             } else {
@@ -267,12 +313,24 @@ fun HomeworkListPage(
                 }
             }
             Spacer(Modifier.height(4.dp))
-            if (hasQuery && totalFound == 0) {
-                Box(Modifier.padding(top = 28.dp)) {
+            if ((hasQuery || hasActiveFilter) && totalFound == 0) {
+                Box(Modifier.padding(top = 20.dp)) {
                     EmptyState(
                         icon = Icons.Outlined.SearchOff,
                         title = "Sonuç bulunamadı",
-                        message = "Farklı bir kelimeyle aramayı dene. Örn: \"matematik\" veya \"sayfa 45\".",
+                        message = when {
+                            hasQuery && hasActiveFilter ->
+                                "\"${query.trim()}\" araması ve ${activeFilter.label.lowercase()} filtresiyle eşleşen ödev yok."
+                            hasQuery ->
+                                "Farklı bir kelimeyle aramayı dene. Örn: \"matematik\" veya \"sayfa 45\"."
+                            else ->
+                                "${activeFilter.label} filtresine uygun ödev yok. Farklı bir filtre seçebilirsin."
+                        },
+                        actionLabel = if (hasActiveFilter) "Filtreyi temizle" else "Aramayı temizle",
+                        onAction = {
+                            activeFilter = HomeworkFilter.ALL
+                            query = ""
+                        },
                     )
                 }
             } else {
@@ -284,14 +342,28 @@ fun HomeworkListPage(
                             HomeworkCard(
                                 homework = hw,
                                 onTap = { onOpenDetail(hw.id) },
-                                onToggleDone = { store.toggleDone(hw.id) },
+                                onToggleDone = { toggleDoneWithCelebration(hw) },
+                                onReschedule = { newDate -> store.rescheduleHomework(hw.id, newDate) },
                             )
                         }
                     }
                 }
             }
         }
+        CelebrationOverlay(
+            trigger = celebrationTrigger,
+            message = celebrationMessage,
+            onFinished = { celebrationTrigger = 0 },
+        )
     }
+}
+
+private enum class HomeworkFilter(val label: String) {
+    ALL("Tümü"),
+    TODAY("Bugün"),
+    OVERDUE("Gecikmiş"),
+    WEEK("Bu hafta"),
+    HIGH("Yüksek öncelik"),
 }
 
 private data class SectionData(

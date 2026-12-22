@@ -5,6 +5,7 @@ import com.example.proje.model.Homework
 import com.example.proje.model.HomeworkComment
 import com.example.proje.model.Priority
 import com.example.proje.model.Subtask
+import com.example.proje.service.buildStatsInsights
 import com.example.proje.service.buildStudyPlan
 import com.example.proje.service.computeStats
 import com.example.proje.service.parseQuickAdd
@@ -227,6 +228,40 @@ class FeaturesTest {
         assertEquals("Günaydın 👋", greetingText(8, ""))
         assertEquals("İyi günler, Ege 👋", greetingText(14, "Ege"))
         assertEquals("İyi akşamlar, Ali 👋", greetingText(21, "Ali"))
+    }
+
+    @Test
+    fun statsInsightsPickTopSubjectBestDayAndOverdueReminder() {
+        val zone = java.time.ZoneId.systemDefault()
+        val items = listOf(
+            Homework("1", "Bugün done", "Matematik", base, isDone = true, completedAt = base.atTime(10, 0).atZone(zone).toInstant()),
+            Homework("2", "Dün done", "Fizik", base.minusDays(1), isDone = true, completedAt = base.minusDays(1).atTime(10, 0).atZone(zone).toInstant()),
+            Homework("3", "Bugün pending", "Matematik", base, priority = Priority.HIGH),
+            Homework("4", "Gecikmiş", "Kimya", base.minusDays(2)),
+        )
+        val insights = buildStatsInsights(computeStats(items, base), base)
+        assertEquals(3, insights.size)
+        assertEquals("En çok bekleyen ders", insights[0].title)
+        assertTrue(insights[0].detail.contains("Matematik"))
+        assertEquals("Bu hafta en verimli günün", insights[1].title)
+        assertTrue(insights[1].detail.contains("Bugün"))
+        assertEquals("Gecikmişleri öne al", insights[2].title)
+        assertTrue(insights[2].detail.contains("1 gecikmiş ödev"))
+    }
+
+    @Test
+    fun statsInsightsCelebrateDailyTempoAndReturnEmptyWithoutData() {
+        assertTrue(buildStatsInsights(computeStats(emptyList(), base), base).isEmpty())
+
+        val zone = java.time.ZoneId.systemDefault()
+        val items = listOf(
+            Homework("1", "Bugün done", "Matematik", base, isDone = true, completedAt = base.atTime(10, 0).atZone(zone).toInstant()),
+            Homework("2", "Dün done", "Matematik", base.minusDays(1), isDone = true, completedAt = base.minusDays(1).atTime(10, 0).atZone(zone).toInstant()),
+        )
+        val insights = buildStatsInsights(computeStats(items, base), base)
+        val tempo = insights.firstOrNull { it.title == "Bugünkü tempo" }
+        assertNotNull(tempo)
+        assertTrue(tempo.detail.contains("2 günlük seri"))
     }
 }
 

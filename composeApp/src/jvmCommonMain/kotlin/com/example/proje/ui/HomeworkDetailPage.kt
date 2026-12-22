@@ -83,6 +83,7 @@ import com.example.proje.util.buildHomeworkIcs
 import com.example.proje.util.buildHomeworkShareText
 import com.example.proje.util.formatLongDate
 import com.example.proje.util.relativeDueLabel
+import com.example.proje.util.today
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -129,6 +130,8 @@ fun HomeworkDetailPage(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showFullImage by remember { mutableStateOf(false) }
     var commentInput by remember { mutableStateOf("") }
+    var celebrationTrigger by remember { mutableStateOf(0) }
+    var celebrationMessage by remember { mutableStateOf("") }
     val icsExport = rememberTextExportLauncher { _, _ -> }
 
     val status = homework.status
@@ -295,6 +298,33 @@ fun HomeworkDetailPage(
                                 if (homework.isDone) "Bu ödev tamamlandı olarak işaretlendi" else "Teslim tarihi",
                                 style = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurfaceVariant),
                             )
+                        }
+                    }
+                }
+                if (!homework.isDone && !homework.dueDate.isAfter(today())) {
+                    val base = today()
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (homework.dueDate.isBefore(base)) {
+                            FilledTonalButton(
+                                onClick = { store.rescheduleHomework(homework.id, base) },
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            ) {
+                                Icon(Icons.Outlined.Event, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.size(6.dp))
+                                Text("Bugüne al", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.W700))
+                            }
+                        }
+                        FilledTonalButton(
+                            onClick = { store.rescheduleHomework(homework.id, base.plusDays(1)) },
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        ) {
+                            Icon(Icons.Outlined.Event, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text("Yarına ertele", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.W700))
                         }
                     }
                 }
@@ -581,7 +611,14 @@ fun HomeworkDetailPage(
                 }
                 Spacer(Modifier.height(18.dp))
                 FilledTonalButton(
-                    onClick = { store.toggleDone(homework.id) },
+                    onClick = {
+                        val wasDone = homework.isDone
+                        store.toggleDone(homework.id)
+                        if (!wasDone) {
+                            celebrationMessage = completionCelebrationMessage(store)
+                            celebrationTrigger += 1
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(vertical = 14.dp),
                 ) {
@@ -596,6 +633,11 @@ fun HomeworkDetailPage(
                     )
                 }
             }
+            CelebrationOverlay(
+                trigger = celebrationTrigger,
+                message = celebrationMessage,
+                onFinished = { celebrationTrigger = 0 },
+            )
         }
     }
 }

@@ -463,6 +463,16 @@ class HomeworkStore private constructor() {
         persist()
     }
 
+    /** Ödevin teslim tarihini tek adımda değiştirir; hatırlatıcılar yeni tarihe göre yeniden planlanır. */
+    fun rescheduleHomework(id: String, newDate: LocalDate) {
+        val hw = items.firstOrNull { it.id == id } ?: return
+        if (hw.isDone || hw.dueDate == newDate) return
+        hw.dueDate = newDate
+        hw.updatedAt = Instant.now()
+        notifyAndSync()
+        persist()
+    }
+
     /** Alt görevin tamamlanma durumunu değiştirir. */
     fun toggleSubtask(homeworkId: String, subtaskId: String) {
         val hw = items.firstOrNull { it.id == homeworkId } ?: return

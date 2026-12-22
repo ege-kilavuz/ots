@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -649,31 +650,89 @@ fun WelcomeHome(
     }
 
     if (onOpenStats != null) {
+        val settings = AppSettings.instance
         Spacer(Modifier.height(14.dp))
-        OtsCard(padding = PaddingValues(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(scheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Outlined.Lightbulb,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = scheme.primary,
-                    )
+        OtsCard(padding = PaddingValues(14.dp)) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(scheme.primaryContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Outlined.Lightbulb,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = scheme.primary,
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Başlangıç rengini seç",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.W700),
+                        )
+                        Text(
+                            "Tek dokunuşla uygulamanın havasını değiştir; sonra Ayarlar'dan istediğin an güncelleyebilirsin.",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, color = scheme.onSurfaceVariant, lineHeight = 16.sp),
+                        )
+                    }
                 }
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    "İpucu: Sağ üstteki grafik simgesinden temanı ve vurgu rengini değiştirebilirsin.",
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, color = scheme.onSurfaceVariant, lineHeight = 17.sp),
-                )
-                Spacer(Modifier.width(6.dp))
-                TextButton(onClick = onOpenStats) { Text("Özelleştir") }
+                Spacer(Modifier.height(12.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    for (palette in AccentPalette.entries) {
+                        val selected = settings.accent == palette
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                modifier = Modifier
+                                    .size(if (selected) 40.dp else 34.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.linearGradient(listOf(palette.gradientStart, palette.gradientEnd)),
+                                    )
+                                    .then(
+                                        if (selected) {
+                                            Modifier.border(2.5.dp, scheme.onSurface, CircleShape)
+                                        } else {
+                                            Modifier.border(1.dp, scheme.outlineVariant.copy(alpha = 0.7f), CircleShape)
+                                        },
+                                    )
+                                    .clickable { settings.updateAccent(palette) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (selected) {
+                                    Icon(
+                                        Icons.Rounded.Check,
+                                        contentDescription = "${palette.label} seçili",
+                                        modifier = Modifier.size(18.dp),
+                                        tint = Color.White,
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                palette.label,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 10.5.sp,
+                                    fontWeight = if (selected) FontWeight.W800 else FontWeight.W500,
+                                    color = if (selected) scheme.onSurface else scheme.onSurfaceVariant,
+                                ),
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                TextButton(
+                    onClick = onOpenStats,
+                    modifier = Modifier.align(Alignment.End),
+                ) { Text("Tüm özelleştirmeler") }
             }
         }
     }

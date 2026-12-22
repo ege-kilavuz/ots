@@ -2,6 +2,7 @@ package com.example.proje.service
 
 import com.example.proje.model.Homework
 import com.example.proje.model.Priority
+import com.example.proje.util.kDayNames
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -32,6 +33,13 @@ data class StatsSummary(
     val last7Days: List<DayStat>,
     val bySubject: List<SubjectStat>,
     val busiestUpcoming: Pair<LocalDate, Int>?,
+)
+
+/** İstatistik ekranında gösterilen kısa, akıllı içgörü satırı. */
+data class StatsInsight(
+    val emoji: String,
+    val title: String,
+    val detail: String,
 )
 
 /** Akıllı çalışma planındaki bir gün. */
@@ -114,6 +122,63 @@ fun computeStats(items: List<Homework>, baseDate: LocalDate): StatsSummary {
         bySubject = bySubject,
         busiestUpcoming = upcoming,
     )
+}
+
+/** Mevcut istatistiklerden kısa, motive edici içgörüler üretir. */
+fun buildStatsInsights(stats: StatsSummary, baseDate: LocalDate): List<StatsInsight> {
+    val insights = ArrayList<StatsInsight>()
+
+    val topPendingSubject = stats.bySubject
+        .map { it to (it.total - it.done) }
+        .filter { it.second > 0 }
+        .maxByOrNull { it.second }
+    if (topPendingSubject != null) {
+        val (subject, count) = topPendingSubject
+        insights += StatsInsight(
+            emoji = "📚",
+            title = "En çok bekleyen ders",
+            detail = "${subject.subject} • $count ödev",
+        )
+    }
+
+    val bestDay = stats.last7Days
+        .filter { it.completed > 0 }
+        .maxWithOrNull(compareBy<DayStat> { it.completed }.thenBy { it.date })
+    if (bestDay != null) {
+        val dayLabel = when (bestDay.date) {
+            baseDate -> "Bugün"
+            baseDate.minusDays(1) -> "Dün"
+            else -> kDayNames.getOrElse(bestDay.date.dayOfWeek.value - 1) { "Bu hafta" }
+        }
+        insights += StatsInsight(
+            emoji = "⚡",
+            title = "Bu hafta en verimli günün",
+            detail = "$dayLabel • ${bestDay.completed} ödev tamamlandı",
+        )
+    }
+
+    val todayCompleted = stats.last7Days.firstOrNull { it.date == baseDate }?.completed ?: 0
+    when {
+        stats.overdue > 0 -> insights += StatsInsight(
+            emoji = "⏰",
+            title = "Gecikmişleri öne al",
+            detail = "${stats.overdue} gecikmiş ödev var; bugün ilk onları hallet.",
+        )
+        todayCompleted > 0 -> {
+            val streakNote = if (stats.streakDays > 1) {
+                " ${stats.streakDays} günlük seri devam ediyor 🔥"
+            } else {
+                " Harika gidiyorsun!"
+            }
+            insights += StatsInsight(
+                emoji = "🔥",
+                title = "Bugünkü tempo",
+                detail = "Bugün $todayCompleted ödev tamamladın.$streakNote",
+            )
+        }
+    }
+
+    return insights
 }
 
 /**

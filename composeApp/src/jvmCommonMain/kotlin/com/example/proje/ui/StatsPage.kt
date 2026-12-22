@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Schedule
@@ -69,6 +70,7 @@ import com.example.proje.platform.shareText
 import com.example.proje.service.NotificationService
 import com.example.proje.service.StatsSummary
 import com.example.proje.service.StudyPlanDay
+import com.example.proje.service.buildStatsInsights
 import com.example.proje.service.buildStudyPlan
 import com.example.proje.service.computeStats
 import com.example.proje.util.buildCalendarIcs
@@ -89,6 +91,7 @@ fun StatsPage(onBack: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val base = remember { today() }
     val stats = remember(store.version, base) { computeStats(store.all, base) }
+    val insights = remember(store.version, base) { buildStatsInsights(stats, base) }
     val plan = remember(store.version, base) { buildStudyPlan(store.all, base) }
     var message by remember { mutableStateOf<String?>(null) }
     var showSummaryTimePicker by remember { mutableStateOf(false) }
@@ -249,6 +252,41 @@ fun StatsPage(onBack: () -> Unit) {
                                 "En yoğun gün: ${formatLongDate(day)} ($count ödev)",
                                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, fontWeight = FontWeight.W600, color = scheme.primary),
                             )
+                        }
+                    }
+                }
+
+                if (insights.isNotEmpty()) {
+                    Spacer(Modifier.height(20.dp))
+                    SectionTitle(Icons.Outlined.Lightbulb, "Akıllı İçgörüler")
+                    Spacer(Modifier.height(10.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (insight in insights) {
+                            OtsCard(padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(scheme.primaryContainer.copy(alpha = 0.72f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(insight.emoji, style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp))
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            insight.title,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.W700),
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            insight.detail,
+                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, color = scheme.onSurfaceVariant, lineHeight = 17.sp),
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

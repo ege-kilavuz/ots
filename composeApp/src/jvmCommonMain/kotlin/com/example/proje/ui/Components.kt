@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Comment
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Quiz
@@ -56,7 +58,9 @@ import com.example.proje.model.Homework
 import com.example.proje.model.HomeworkStatus
 import com.example.proje.platform.loadImageBitmap
 import com.example.proje.util.relativeDueLabel
+import com.example.proje.util.today
 import java.io.File
+import java.time.LocalDate
 
 /** Duruma göre renk döndürür (gecikmiş = kırmızı, bugün = turuncu, yaklaşan = ana renk, tamamlanan = yeşil). */
 fun statusColor(status: HomeworkStatus, scheme: androidx.compose.material3.ColorScheme): Color = when (status) {
@@ -152,6 +156,7 @@ fun HomeworkCard(
     homework: Homework,
     onTap: () -> Unit,
     onToggleDone: (() -> Unit)? = null,
+    onReschedule: ((LocalDate) -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val status = homework.status
@@ -340,6 +345,18 @@ fun HomeworkCard(
                         }
                     }
                 }
+                if (onReschedule != null && !homework.isDone) {
+                    val base = today()
+                    if (!homework.dueDate.isAfter(base)) {
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (homework.dueDate.isBefore(base)) {
+                                RescheduleActionChip("Bugüne al") { onReschedule(base) }
+                            }
+                            RescheduleActionChip("Yarına ertele") { onReschedule(base.plusDays(1)) }
+                        }
+                    }
+                }
             }
             if (onToggleDone != null) {
                 IconButton(
@@ -354,6 +371,35 @@ fun HomeworkCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RescheduleActionChip(label: String, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(scheme.primaryContainer.copy(alpha = 0.65f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            Icons.Outlined.Event,
+            contentDescription = null,
+            modifier = Modifier.size(13.dp),
+            tint = scheme.primary,
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall.copy(
+                fontSize = 12.sp,
+                fontWeight = FontWeight.W700,
+                color = scheme.onPrimaryContainer,
+            ),
+        )
     }
 }
 

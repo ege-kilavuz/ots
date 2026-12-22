@@ -6,9 +6,9 @@ Android telefon ve Windows bilgisayarda aynı kod tabanıyla çalışır.
 
 ## Özellikler
 
-- **Takvim görünümü:** Aylık takvimde ödevler renklerle işaretlenir; seçili günün ödevleri altta listelenir. Üstte "Bugün / Gecikmiş / 7 günde" özet kartları bulunur.
+- **Takvim görünümü:** Aylık takvimde ödevler renklerle işaretlenir; seçili günün ödevleri altta listelenir. Üstte "Bugün / Gecikmiş / 7 günde" özet kartları bulunur. Henüz ödev yokken sıfırlarla dolu bir takvim yerine sıcak bir karşılama kartı ve doğrudan ekleme butonu gösterilir.
 - **Ödev ekleme:** Ders, teslim tarihi, not, isteğe bağlı fotoğraf ve isteğe bağlı soru-cevap eklenebilir. Soru-cevaplar ödev kartında kapalı durur, dokununca açılır.
-- **Ödev listesi:** Gecikmiş, Bugün, Önümüzdeki 7 Gün, Daha Sonra ve Tamamlananlar bölümleri; Türkçe harf duyarlı olmayan arama.
+- **Ödev listesi:** Gecikmiş, Bugün, Önümüzdeki 7 Gün, Daha Sonra ve Tamamlananlar bölümleri; Tümü / Bugün / Gecikmiş / Bu hafta / Yüksek öncelik hızlı filtre çipleri ve Türkçe harf duyarlı olmayan arama. Gecikmiş veya bugün teslim edilecek ödevler karttan tek dokunuşla "Bugüne al" ya da "Yarına ertele" ile taşınabilir (hatırlatıcılar otomatik yeniden planlanır). Ödev tamamlanınca kısa bir tebrik mesajı ve konfeti gösterilir; "Canlı efektler" kapalıysa animasyon atlanır.
 - **Hatırlatıcılar:** Her ödev için teslim tarihinden önce istediğin gün ve saatte yerel bildirim planlanır (varsayılan: 1 gün önce 19:00 ve teslim günü 09:00). Gecikmiş ödevler ve tamamlananlar için bildirim planlanmaz.
 - **Eşleşme (ortak ödev):** Arkadaşınla 6 karakterlik bir kodla aynı gruba katılırsın (grup oluşturmak ya da katılmak için hesap açıp giriş yapmak gerekir). "Eşleşme Ödevi Ekle" ile eklenen ödev gruptaki herkesin takvimine ve listesine düşer; yapılan düzenleme ve silmeler de eşitlenir. "Ödev Ekle" ile eklenenler sadece kendi cihazında kalır.
 - **Gruba özel dersler:** Maarif Modeli ders listesinde olmayan bir dersi, eşleşme grubunun ders listesine ekleyebilirsin. Eklenen ders gruptaki herkesin "Ödev Ekle" formunda öneri olarak görünür.
@@ -16,13 +16,13 @@ Android telefon ve Windows bilgisayarda aynı kod tabanıyla çalışır.
 - **Hesap ve bulut yedekleme:** Eşleşme sekmesinden e-posta ve şifreyle hesap oluşturulur ya da giriş yapılır. Kişisel ödevler, silme kayıtları ve eşleşme grubu bilgisi hesaba bağlı olarak Firestore'da yedeklenir; telefon ile bilgisayarda aynı hesapla giriş yapınca ödevler ve eşleşme geri gelir, uygulama silinip yeniden kurulsa da veriler kaybolmaz. Fotoğraflar cihazda kalır.
 - **Çevrimdışı çalışma:** Ödevler cihazda saklanır. İnternet yokken eklenen ortak ödevler bağlantı gelince otomatik olarak eşitlenir.
 - **Tema ve kişiselleştirme:** Açık, koyu ve sistem teması; Mor, Okyanus, Orman, Gün Batımı, Gül ve Altın vurgu renkleri; canlı efektleri açıp kapatma. Seçimler **İstatistik ve Ayarlar** ekranından yapılır ve cihazda saklanır.
-- **Canlı karşılama ve ana ekran:** Uygulama ilk kez boş açıldığında karşılama kartı, animasyonlu kontrol listesi çizimi, tek dokunuşluk hızlı başlangıç önerileri, örnek ödevlerle deneme ve özellik kartları gösterilir. Ödevler olduğunda üstte saate göre karşılama, günlük ilerleme halkası, seri/ödev özetleri ve vurgu rengine uyumlu gradyanlı özet kartı yer alır.
+- **Canlı karşılama ve ana ekran:** Uygulama ilk kez boş açıldığında karşılama kartı, animasyonlu kontrol listesi çizimi, tek dokunuşluk hızlı başlangıç önerileri, örnek ödevlerle deneme, hızlı vurgu rengi seçimi ve özellik kartları gösterilir. Ödevler olduğunda üstte saate göre karşılama, günlük ilerleme halkası, seri/ödev özetleri ve vurgu rengine uyumlu gradyanlı özet kartı yer alır.
 - **Ana ekran widget'ı (Android):** Bekleyen en yakın ödevleri ana ekranda gösteren ÖTS widget'ı; ödev eklendikçe/silindikçe otomatik güncellenir.
 - **Alt görevler ve öncelik:** Ödevlere adım adım kontrol listesi (ilerleme çubuğuyla) ve Düşük/Orta/Yüksek öncelik eklenebilir; listeler önceliğe göre sıralanır. Dersler otomatik olarak renklendirilir.
 - **Hızlı ekleme:** "Matematik 25 sayfa yarın 19:00" gibi doğal dilde yazma ya da mikrofonla sesle söyleme; ders, tarih ve saat otomatik ayrıştırılır.
 - **Paylaşım ve yedekleme:** Ödev paylaşma, JSON yedeği dışa/içe aktarma, yazdırılabilir haftalık liste (HTML/PDF), takvim (`.ics`) dosyası dışa aktarma.
 - **Bildirimler:** Hazır hatırlatıcı şablonları, bildirimden "10 dk ertele / 1 saat ertele" ve ayarlanabilir günlük sabah özeti.
-- **İstatistik ve çalışma planı:** Bekleyen/tamamlanan/gecikmiş sayıları, tamamlama serisi (streak), son 7 gün grafiği, derse göre dağılım ve öncelikli akıllı çalışma planı.
+- **İstatistik ve çalışma planı:** Bekleyen/tamamlanan/gecikmiş sayıları, tamamlama serisi (streak), son 7 gün grafiği, derse göre dağılım, öncelikli akıllı çalışma planı ve mevcut verilerden üretilen akıllı içgörü satırları (en çok bekleyen ders, haftanın en verimli günü, günlük tempo/gecikmiş uyarısı).
 - **Fotoğraftan metin (OCR):** Fotoğraftaki yazıyı ML Kit ile tanıyıp ödevin başlığına ve notuna aktarma (Android).
 - **Eşleşme işbirliği:** Ortak ödevde sorumlu üstlenme, tamamlayan sayısı ve ödev üzerine yorumlar.
 
