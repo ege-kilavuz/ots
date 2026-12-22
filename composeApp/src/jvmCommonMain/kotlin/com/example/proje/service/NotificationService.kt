@@ -1,5 +1,6 @@
 package com.example.proje.service
 
+import com.example.proje.data.AppSettings
 import com.example.proje.kAppName
 import com.example.proje.model.Homework
 import com.example.proje.platform.AppEnvironment
@@ -68,6 +69,21 @@ class NotificationService private constructor() {
                     println("ÖTS: Bildirim planlanamadı: $e")
                 }
             }
+        }
+    }
+
+    /** Günlük sabah özeti ayarına göre platform zamanlayıcısını günceller. */
+    fun rescheduleDailySummary() {
+        if (!initialized) return
+        try {
+            val settings = AppSettings.instance
+            scheduler.scheduleDailySummary(
+                enabled = settings.dailySummaryEnabled,
+                hour = settings.dailySummaryHour,
+                minute = settings.dailySummaryMinute,
+            )
+        } catch (e: Exception) {
+            println("ÖTS: Günlük özet planlanamadı: $e")
         }
     }
 

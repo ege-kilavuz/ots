@@ -87,7 +87,7 @@ fun UpdatePage(onBack: () -> Unit) {
     }
 
     Scaffold(
-        containerColor = ScaffoldBackground,
+        containerColor = scheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(

@@ -18,6 +18,7 @@ import java.time.LocalDate
 private sealed interface Route {
     data object Home : Route
     data object Update : Route
+    data object Stats : Route
     data class Detail(val id: String) : Route
     data class Form(
         val existingId: String? = null,
@@ -35,6 +36,7 @@ fun OtsApp() {
     LaunchedEffect(Unit) {
         if (!store.loaded) {
             NotificationService.instance.init()
+            NotificationService.instance.rescheduleDailySummary()
             store.load()
             NotificationService.instance.rescheduleAll(store.all)
             sync.attachStore(store)
@@ -65,9 +67,12 @@ fun OtsApp() {
             onAddForDay = { day -> push(Route.Form(initialDate = day)) },
             onAddGroup = { push(Route.Form(groupMode = true)) },
             onOpenUpdates = { push(Route.Update) },
+            onOpenStats = { push(Route.Stats) },
         )
 
         is Route.Update -> UpdatePage(onBack = { pop() })
+
+        is Route.Stats -> StatsPage(onBack = { pop() })
 
         is Route.Detail -> HomeworkDetailPage(
             homeworkId = current.id,

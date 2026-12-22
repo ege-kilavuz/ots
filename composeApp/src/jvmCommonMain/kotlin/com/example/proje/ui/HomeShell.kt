@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.CloudOff
@@ -76,6 +77,7 @@ fun HomeShell(
     onAddForDay: (java.time.LocalDate) -> Unit,
     onAddGroup: () -> Unit,
     onOpenUpdates: () -> Unit,
+    onOpenStats: () -> Unit,
 ) {
     var index by remember { mutableStateOf(0) }
     val store = HomeworkStore.instance
@@ -117,7 +119,7 @@ fun HomeShell(
     }
 
     Scaffold(
-        containerColor = ScaffoldBackground,
+        containerColor = scheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
@@ -153,6 +155,13 @@ fun HomeShell(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onOpenStats) {
+                        Icon(
+                            Icons.Outlined.BarChart,
+                            contentDescription = "İstatistik ve Ayarlar",
+                            tint = scheme.onSurfaceVariant,
+                        )
+                    }
                     IconButton(onClick = onOpenUpdates) {
                         Icon(
                             Icons.Outlined.SystemUpdate,

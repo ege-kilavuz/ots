@@ -25,6 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Comment
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Event
@@ -32,18 +34,23 @@ import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.material.icons.outlined.Send
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,7 +74,13 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.proje.data.HomeworkStore
 import com.example.proje.model.Homework
+import com.example.proje.model.Priority
 import com.example.proje.model.QuestionItem
+import com.example.proje.platform.rememberTextExportLauncher
+import com.example.proje.platform.shareText
+import com.example.proje.service.SyncService
+import com.example.proje.util.buildHomeworkIcs
+import com.example.proje.util.buildHomeworkShareText
 import com.example.proje.util.formatLongDate
 import com.example.proje.util.relativeDueLabel
 
@@ -80,12 +93,14 @@ fun HomeworkDetailPage(
 ) {
     val store = HomeworkStore.instance
     store.version
+    val sync = SyncService.instance
+    sync.version
     val scheme = MaterialTheme.colorScheme
     val homework = store.findById(homeworkId)
 
     if (homework == null) {
         Scaffold(
-            containerColor = ScaffoldBackground,
+            containerColor = scheme.background,
             topBar = {
                 TopAppBar(
                     title = { Text("Ödev") },
@@ -113,6 +128,8 @@ fun HomeworkDetailPage(
 
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showFullImage by remember { mutableStateOf(false) }
+    var commentInput by remember { mutableStateOf("") }
+    val icsExport = rememberTextExportLauncher { _, _ -> }
 
     val status = homework.status
     val accent = statusColor(status, scheme)
@@ -179,7 +196,7 @@ fun HomeworkDetailPage(
     }
 
     Scaffold(
-        containerColor = ScaffoldBackground,
+        containerColor = scheme.background,
         topBar = {
             TopAppBar(
                 title = { Text("Ödev Detayı") },
@@ -189,6 +206,14 @@ fun HomeworkDetailPage(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { shareText(buildHomeworkShareText(homework), "ÖTS Ödev") }) {
+                        Icon(Icons.Outlined.Share, contentDescription = "Paylaş")
+                    }
+                    IconButton(onClick = {
+                        icsExport.save("ots-${homework.id}.ics", "text/calendar", buildHomeworkIcs(homework))
+                    }) {
+                        Icon(Icons.Outlined.CalendarMonth, contentDescription = "Takvime ekle (.ics)")
+                    }
                     IconButton(onClick = { onEdit(homework.id) }) {
                         Icon(Icons.Outlined.Edit, contentDescription = "Düzenle")
                     }
@@ -237,7 +262,14 @@ fun HomeworkDetailPage(
                     InfoPill(
                         icon = Icons.Outlined.MenuBook,
                         label = if (homework.subject.isEmpty()) "Genel" else homework.subject,
+                        dotColor = subjectColor(homework.subject),
                     )
+                    if (homework.priority != Priority.MEDIUM) {
+                        StatusPill(
+                            label = "Öncelik: ${homework.priority.label}",
+                            color = priorityColor(homework.priority),
+                        )
+                    }
                     if (homework.isGroupHomework) {
                         InfoPill(
                             icon = Icons.Outlined.Group,
@@ -263,6 +295,66 @@ fun HomeworkDetailPage(
                                 if (homework.isDone) "Bu ödev tamamlandı olarak işaretlendi" else "Teslim tarihi",
                                 style = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurfaceVariant),
                             )
+                        }
+                    }
+                }
+                if (homework.subtasks.isNotEmpty()) {
+                    Spacer(Modifier.height(20.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Alt görevler", style = sectionStyle())
+                        Spacer(Modifier.size(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .background(doneColor(scheme).copy(alpha = 0.15f), RoundedCornerShape(999.dp))
+                                .padding(horizontal = 8.dp, vertical = 1.dp),
+                        ) {
+                            Text(
+                                "${homework.doneSubtaskCount}/${homework.subtasks.size}",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.W700,
+                                    color = doneColor(scheme),
+                                ),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    LinearProgressIndicator(
+                        progress = { homework.subtaskProgress },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(999.dp)),
+                        color = doneColor(scheme),
+                        trackColor = scheme.surfaceContainerHighest,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    OtsCard(padding = PaddingValues(0.dp)) {
+                        Column {
+                            homework.subtasks.forEachIndexed { i, subtask ->
+                                if (i > 0) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 52.dp),
+                                        thickness = 1.dp,
+                                        color = scheme.outlineVariant.copy(alpha = 0.6f),
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Checkbox(
+                                        checked = subtask.done,
+                                        onCheckedChange = { store.toggleSubtask(homework.id, subtask.id) },
+                                    )
+                                    Text(
+                                        subtask.text,
+                                        modifier = Modifier.weight(1f).padding(end = 12.dp),
+                                        style = MaterialTheme.typography.bodyLarge.copy(
+                                            fontSize = 15.sp,
+                                            textDecoration = if (subtask.done) TextDecoration.LineThrough else null,
+                                            color = if (subtask.done) scheme.onSurfaceVariant else scheme.onSurface,
+                                        ),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -308,6 +400,93 @@ fun HomeworkDetailPage(
                                             style = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurfaceVariant),
                                         )
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (homework.isGroupHomework) {
+                    val me = sync.displayNameValue.trim().ifEmpty { "Öğrenci" }
+                    val claimedByMe = homework.claimedBy.trim() == me && me.isNotEmpty()
+                    Spacer(Modifier.height(20.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Group, contentDescription = null, modifier = Modifier.size(20.dp), tint = scheme.primary)
+                        Spacer(Modifier.size(6.dp))
+                        Text("Eşleşme İşbirliği", style = sectionStyle())
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OtsCard(padding = PaddingValues(14.dp)) {
+                        Column {
+                            Text(
+                                "Sorumlu: ${homework.claimedBy.trim().ifEmpty { "Henüz üstlenilmedi" }}",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.W600),
+                            )
+                            if (homework.completedBy.isNotEmpty()) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    "Tamamlayanlar: ${homework.completedBy.joinToString(", ")}",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, color = doneColor(scheme)),
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            FilledTonalButton(
+                                onClick = { store.setClaimedBy(homework.id, !claimedByMe) },
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            ) {
+                                Text(if (claimedByMe) "Üstlenmeyi bırak" else "Bu ödevi üstlen")
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            HorizontalDivider(color = scheme.outlineVariant.copy(alpha = 0.6f))
+                            Spacer(Modifier.height(12.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.Comment, contentDescription = null, modifier = Modifier.size(18.dp), tint = scheme.primary)
+                                Spacer(Modifier.size(6.dp))
+                                Text(
+                                    "Yorumlar (${homework.comments.size})",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.W700),
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            if (homework.comments.isEmpty()) {
+                                Text(
+                                    "Henüz yorum yok. İlk notu sen yaz.",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, color = scheme.onSurfaceVariant),
+                                )
+                            } else {
+                                for (comment in homework.comments.sortedBy { it.createdAt }) {
+                                    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                                        Text(
+                                            comment.author.ifBlank { "Öğrenci" },
+                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontWeight = FontWeight.W700, color = scheme.primary),
+                                        )
+                                        Text(
+                                            comment.text,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(
+                                    value = commentInput,
+                                    onValueChange = { commentInput = it },
+                                    modifier = Modifier.weight(1f),
+                                    placeholder = { Text("Yorum yaz...") },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                )
+                                IconButton(
+                                    onClick = {
+                                        if (commentInput.isNotBlank()) {
+                                            store.addComment(homework.id, commentInput)
+                                            commentInput = ""
+                                        }
+                                    },
+                                    enabled = commentInput.isNotBlank(),
+                                ) {
+                                    Icon(Icons.Outlined.Send, contentDescription = "Yorumu gönder", tint = scheme.primary)
                                 }
                             }
                         }
@@ -443,7 +622,11 @@ private fun StatusPill(label: String, color: Color) {
 }
 
 @Composable
-private fun InfoPill(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String) {
+private fun InfoPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    dotColor: Color? = null,
+) {
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
@@ -452,6 +635,10 @@ private fun InfoPill(icon: androidx.compose.ui.graphics.vector.ImageVector, labe
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (dotColor != null) {
+            Box(Modifier.size(9.dp).background(dotColor, CircleShape))
+            Spacer(Modifier.size(5.dp))
+        }
         Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp), tint = scheme.onSecondaryContainer)
         Spacer(Modifier.size(5.dp))
         Text(

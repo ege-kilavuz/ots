@@ -108,7 +108,7 @@ fun CalendarPage(
                 StatCard(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Rounded.Today,
-                    color = TodayOrange,
+                    color = todayColor(scheme),
                     count = todayCount,
                     label = "Bugün",
                     onTap = onSeeAll,
@@ -150,9 +150,9 @@ fun CalendarPage(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 LegendDot(scheme.error, "Gecikmiş")
-                LegendDot(TodayOrange, "Bugün")
+                LegendDot(todayColor(scheme), "Bugün")
                 LegendDot(scheme.primary, "Yaklaşan")
-                LegendDot(DoneGreen, "Tamamlanan")
+                LegendDot(doneColor(scheme), "Tamamlanan")
             }
             Spacer(Modifier.height(16.dp))
             Row(
@@ -407,9 +407,6 @@ fun MonthCalendar(
 }
 
 private fun dotColor(hw: Homework, scheme: androidx.compose.material3.ColorScheme): Color {
-    if (hw.isDone) return DoneGreen
-    val diff = daysFromToday(hw.dueDate)
-    if (diff < 0) return scheme.error
-    if (diff == 0) return TodayOrange
-    return scheme.primary
+    if (hw.isDone) return doneColor(scheme)
+    return subjectColor(hw.subject)
 }

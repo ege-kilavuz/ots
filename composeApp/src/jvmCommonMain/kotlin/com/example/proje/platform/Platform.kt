@@ -30,12 +30,16 @@ interface NotificationScheduler {
     fun init()
     fun cancelAll()
     fun schedule(id: Int, triggerAtMillis: Long, title: String, body: String)
+
+    /** Günlük sabah özeti bildirimini açar/kapatır. */
+    fun scheduleDailySummary(enabled: Boolean, hour: Int, minute: Int)
 }
 
 object NoopNotificationScheduler : NotificationScheduler {
     override fun init() {}
     override fun cancelAll() {}
     override fun schedule(id: Int, triggerAtMillis: Long, title: String, body: String) {}
+    override fun scheduleDailySummary(enabled: Boolean, hour: Int, minute: Int) {}
 }
 
 object AppEnvironment {
@@ -75,3 +79,41 @@ expect fun installApkUpdate(file: File): String?
 
 /** Harici bağlantıyı tarayıcıda açar. */
 expect fun openExternalUrl(url: String): Boolean
+
+/** Metni sistem paylaşım menüsüyle paylaşır (masaüstünde panoya kopyalar). */
+expect fun shareText(text: String, subject: String = "ÖTS"): Boolean
+
+/** Metin dosyası (JSON yedek, ICS takvim) kaydetme başlatıcısı. */
+interface TextExportLauncher {
+    fun save(suggestedName: String, mimeType: String, content: String)
+}
+
+@Composable
+expect fun rememberTextExportLauncher(onResult: (Boolean, String?) -> Unit): TextExportLauncher
+
+/** Metin dosyası seçip içeriğini okuyan başlatıcı. */
+interface TextImportLauncher {
+    fun pick()
+}
+
+@Composable
+expect fun rememberTextImportLauncher(onPicked: (String?) -> Unit): TextImportLauncher
+
+/** Sesle metin girişi başlatıcı (Android'de konuşma tanıma, masaüstünde yok). */
+interface SpeechInputLauncher {
+    val isAvailable: Boolean
+    fun start()
+}
+
+@Composable
+expect fun rememberSpeechInputLauncher(onResult: (String?) -> Unit): SpeechInputLauncher
+
+/** Fotoğraftaki metni tanır (Android'de ML Kit, masaüstünde null). */
+expect suspend fun recognizeTextFromImage(path: String): String?
+
+/** Android ana ekran widget'larını günceller (masaüstünde etkisiz). */
+expect fun refreshWidgets()
+
+/** Sistem çubuklarını (durum çubuğu, gezinme çubuğu) koyu/açık temaya uyarlar. */
+@Composable
+expect fun applySystemBarStyle(dark: Boolean)

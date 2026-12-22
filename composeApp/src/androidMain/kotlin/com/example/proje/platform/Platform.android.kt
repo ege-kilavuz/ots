@@ -1,5 +1,7 @@
 package com.example.proje.platform
 
+import android.Manifest
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -10,24 +12,35 @@ import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
+import com.example.proje.widget.OtsWidgetProvider
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.coroutines.resume
 
 actual fun isAndroidPlatform(): Boolean = true
 
@@ -222,6 +235,201 @@ actual fun rememberPhotoPicker(onPicked: (String?) -> Unit): PhotoPickerLauncher
             }
 
             override val canTakePhoto: Boolean = true
+        }
+    }
+}
+
+actual fun shareText(text: String, subject: String): Boolean {
+    return try {
+        val ctx = PlatformContext.app
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        val chooser = Intent.createChooser(send, subject).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        ctx.startActivity(chooser)
+        true
+    } catch (e: Exception) {
+        println("ÖTS: Paylaşım açılamadı: $e")
+        false
+    }
+}
+
+@Composable
+actual fun rememberTextExportLauncher(onResult: (Boolean, String?) -> Unit): TextExportLauncher {
+    val context = LocalContext.current
+    val latest by rememberUpdatedState(onResult)
+    var pendingContent by remember { mutableStateOf<String?>(null) }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri ->
+        val content = pendingContent
+        pendingContent = null
+        if (uri == null || content == null) {
+            latest(false, null)
+            return@rememberLauncherForActivityResult
+        }
+        val ok = try {
+            context.contentResolver.openOutputStream(uri)?.use { out ->
+                out.write(content.toByteArray(Charsets.UTF_8))
+            }
+            true
+        } catch (e: Exception) {
+            println("ÖTS: Dosya yazılamadı: $e")
+            false
+        }
+        latest(ok, uri.toString())
+    }
+    return remember(launcher) {
+        object : TextExportLauncher {
+            override fun save(suggestedName: String, mimeType: String, content: String) {
+                pendingContent = content
+                try {
+                    launcher.launch(suggestedName)
+                } catch (e: Exception) {
+                    println("ÖTS: Kaydetme penceresi açılamadı: $e")
+                    pendingContent = null
+                    latest(false, null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+actual fun rememberTextImportLauncher(onPicked: (String?) -> Unit): TextImportLauncher {
+    val context = LocalContext.current
+    val latest by rememberUpdatedState(onPicked)
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) {
+            latest(null)
+            return@rememberLauncherForActivityResult
+        }
+        try {
+            val text = context.contentResolver.openInputStream(uri)?.use { input ->
+                input.bufferedReader(Charsets.UTF_8).readText()
+            }
+            latest(text)
+        } catch (e: Exception) {
+            println("ÖTS: Dosya okunamadı: $e")
+            latest(null)
+        }
+    }
+    return remember(launcher) {
+        object : TextImportLauncher {
+            override fun pick() {
+                try {
+                    launcher.launch(arrayOf("application/json", "text/plain", "text/calendar", "application/octet-stream", "*/*"))
+                } catch (e: Exception) {
+                    println("ÖTS: Dosya seçici açılamadı: $e")
+                    latest(null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+actual fun rememberSpeechInputLauncher(onResult: (String?) -> Unit): SpeechInputLauncher {
+    val context = LocalContext.current
+    val latest by rememberUpdatedState(onResult)
+    val available = remember {
+        try {
+            context.packageManager.queryIntentActivities(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0).isNotEmpty()
+        } catch (_: Exception) {
+            false
+        }
+    }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val text = if (result.resultCode == Activity.RESULT_OK) {
+            result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        } else {
+            null
+        }
+        latest(text)
+    }
+    return remember(launcher, available) {
+        object : SpeechInputLauncher {
+            override val isAvailable: Boolean = available
+            override fun start() {
+                if (!available) {
+                    latest(null)
+                    return
+                }
+                try {
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Ödevi söyle...")
+                    }
+                    launcher.launch(intent)
+                } catch (e: Exception) {
+                    println("ÖTS: Konuşma tanıma açılamadı: $e")
+                    latest(null)
+                }
+            }
+        }
+    }
+}
+
+actual suspend fun recognizeTextFromImage(path: String): String? {
+    return try {
+        val file = File(path)
+        if (!file.exists()) return null
+        val ctx = PlatformContext.app
+        val image = InputImage.fromFilePath(ctx, Uri.fromFile(file))
+        suspendCancellableCoroutine { continuation ->
+            try {
+                TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                    .process(image)
+                    .addOnSuccessListener { result -> continuation.resume(result.text) }
+                    .addOnFailureListener { e ->
+                        println("ÖTS: Metin tanıma hatası: $e")
+                        continuation.resume(null)
+                    }
+            } catch (e: Exception) {
+                println("ÖTS: Metin tanıma başlatılamadı: $e")
+                continuation.resume(null)
+            }
+        }
+    } catch (e: Exception) {
+        println("ÖTS: Fotoğraftan metin çıkarılamadı: $e")
+        null
+    }
+}
+
+actual fun refreshWidgets() {
+    try {
+        OtsWidgetProvider.updateAll(PlatformContext.app)
+    } catch (e: Exception) {
+        println("ÖTS: Widget güncellenemedi: $e")
+    }
+}
+
+@Composable
+actual fun applySystemBarStyle(dark: Boolean) {
+    val view = LocalView.current
+    if (view.isInEditMode) return
+    SideEffect {
+        try {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            val barColor = if (dark) android.graphics.Color.parseColor("#131218")
+            else android.graphics.Color.parseColor("#FCF8FF")
+            @Suppress("DEPRECATION")
+            window.statusBarColor = barColor
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = barColor
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !dark
+            controller.isAppearanceLightNavigationBars = !dark
+        } catch (_: Exception) {
         }
     }
 }

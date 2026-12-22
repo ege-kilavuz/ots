@@ -18,6 +18,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         PlatformContext.init(applicationContext)
         AppPaths.setRoot(File(filesDir, "ots_data"))
+        com.example.proje.data.AppSettings.instance.load()
 
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED

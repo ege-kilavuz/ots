@@ -53,6 +53,63 @@ data class QuestionItem(
     }
 }
 
+/** Ödevin öncelik seviyesi. */
+enum class Priority(val label: String, val key: String) {
+    LOW("Düşük", "low"),
+    MEDIUM("Orta", "medium"),
+    HIGH("Yüksek", "high");
+
+    companion object {
+        fun fromKey(value: String?): Priority =
+            entries.firstOrNull { it.key.equals(value, ignoreCase = true) } ?: MEDIUM
+    }
+}
+
+/** Ödeve bağlı kontrol listesi maddesi. */
+data class Subtask(
+    val id: String,
+    val text: String,
+    val done: Boolean = false,
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        put("id", id)
+        put("text", text)
+        put("done", done)
+    }
+
+    companion object {
+        fun fromJson(json: JsonObject): Subtask = Subtask(
+            id = json.stringOrNull("id") ?: newId(),
+            text = json.stringOrNull("text") ?: "",
+            done = json.boolOrNull("done") ?: false,
+        )
+    }
+}
+
+/** Eşleşme ödevine eklenen yorum. */
+data class HomeworkComment(
+    val id: String,
+    val author: String,
+    val text: String,
+    val createdAt: Instant = Instant.now(),
+) {
+    fun toJson(): JsonObject = buildJsonObject {
+        put("id", id)
+        put("author", author)
+        put("text", text)
+        put("createdAt", isoMillis(createdAt))
+    }
+
+    companion object {
+        fun fromJson(json: JsonObject): HomeworkComment = HomeworkComment(
+            id = json.stringOrNull("id") ?: newId(),
+            author = json.stringOrNull("author") ?: "",
+            text = json.stringOrNull("text") ?: "",
+            createdAt = parseInstantOrNull(json.stringOrNull("createdAt")) ?: Instant.now(),
+        )
+    }
+}
+
 /** Teslim tarihinden [daysBefore] gün önce, [hour]:[minute] saatinde gönderilecek hatırlatıcı. */
 data class Reminder(
     val daysBefore: Int,
@@ -115,6 +172,12 @@ class Homework(
     addedBy: String = "",
     createdAt: Instant? = null,
     updatedAt: Instant? = null,
+    priority: Priority = Priority.MEDIUM,
+    subtasks: List<Subtask>? = null,
+    completedAt: Instant? = null,
+    claimedBy: String = "",
+    completedBy: List<String> = emptyList(),
+    comments: List<HomeworkComment> = emptyList(),
 ) {
     var title: String by androidx.compose.runtime.mutableStateOf(title)
     var subject: String by androidx.compose.runtime.mutableStateOf(subject)
@@ -126,8 +189,21 @@ class Homework(
     var isDone: Boolean by androidx.compose.runtime.mutableStateOf(isDone)
     var groupCode: String? by androidx.compose.runtime.mutableStateOf(groupCode)
     var addedBy: String by androidx.compose.runtime.mutableStateOf(addedBy)
+    var priority: Priority by androidx.compose.runtime.mutableStateOf(priority)
+    var subtasks: List<Subtask> by androidx.compose.runtime.mutableStateOf(subtasks ?: emptyList())
+    var completedAt: Instant? by androidx.compose.runtime.mutableStateOf(completedAt)
+    var claimedBy: String by androidx.compose.runtime.mutableStateOf(claimedBy)
+    var completedBy: List<String> by androidx.compose.runtime.mutableStateOf(completedBy)
+    var comments: List<HomeworkComment> by androidx.compose.runtime.mutableStateOf(comments)
     val createdAt: Instant = createdAt ?: Instant.now()
     var updatedAt: Instant by androidx.compose.runtime.mutableStateOf(updatedAt ?: this.createdAt)
+
+    /** Tamamlanan alt görev sayısı. */
+    val doneSubtaskCount: Int get() = subtasks.count { it.done }
+
+    /** Alt görev ilerlemesi (0..1); alt görev yoksa 0. */
+    val subtaskProgress: Float
+        get() = if (subtasks.isEmpty()) 0f else doneSubtaskCount.toFloat() / subtasks.size
 
     val isGroupHomework: Boolean get() = !groupCode.isNullOrEmpty()
 
@@ -152,6 +228,12 @@ class Homework(
         put("isDone", isDone)
         put("groupCode", groupCode?.let(::JsonPrimitive) ?: JsonNull)
         put("addedBy", addedBy)
+        put("priority", priority.key)
+        put("subtasks", buildJsonArray { subtasks.forEach { add(it.toJson()) } })
+        put("completedAt", completedAt?.let { JsonPrimitive(isoMillis(it)) } ?: JsonNull)
+        put("claimedBy", claimedBy)
+        put("completedBy", buildJsonArray { completedBy.forEach { add(JsonPrimitive(it)) } })
+        put("comments", buildJsonArray { comments.forEach { add(it.toJson()) } })
         put("updatedAt", isoMillis(updatedAt))
         put("createdAt", isoMillis(createdAt))
     }
@@ -168,6 +250,11 @@ class Homework(
         put("note", note)
         put("questions", buildJsonArray { questions.forEach { add(it.toJson()) } })
         put("reminders", buildJsonArray { reminders.forEach { add(it.toJson()) } })
+        put("priority", priority.key)
+        put("subtasks", buildJsonArray { subtasks.forEach { add(it.toJson()) } })
+        put("claimedBy", claimedBy)
+        put("completedBy", buildJsonArray { completedBy.forEach { add(JsonPrimitive(it)) } })
+        put("comments", buildJsonArray { comments.forEach { add(it.toJson()) } })
         put("addedBy", addedBy)
         put("updatedAt", isoMillis(updatedAt))
     }
@@ -182,6 +269,12 @@ class Homework(
         questions = remote.questions
         reminders = remote.reminders
         addedBy = remote.addedBy
+        priority = remote.priority
+        subtasks = remote.subtasks
+        completedAt = remote.completedAt
+        claimedBy = remote.claimedBy
+        completedBy = remote.completedBy
+        comments = remote.comments
         updatedAt = remote.updatedAt
         isDone = remote.isDone
         // Yerel fotoğraf dosyası varsa koru; yoksa uzaktaki adı taşı (dosya bu cihazda olmayabilir).
@@ -200,6 +293,11 @@ class Homework(
         questions = remote.questions
         reminders = remote.reminders
         addedBy = remote.addedBy
+        priority = remote.priority
+        subtasks = remote.subtasks
+        claimedBy = remote.claimedBy
+        completedBy = remote.completedBy
+        comments = remote.comments
         updatedAt = remote.updatedAt
     }
 
@@ -227,6 +325,20 @@ class Homework(
             addedBy = json.stringOrNull("addedBy") ?: "",
             createdAt = parseInstantOrNull(json.stringOrNull("createdAt")),
             updatedAt = parseInstantOrNull(json.stringOrNull("updatedAt")),
+            priority = Priority.fromKey(json.stringOrNull("priority")),
+            subtasks = json.arrayOrNull("subtasks")
+                ?.mapNotNull { it as? JsonObject }
+                ?.map { Subtask.fromJson(it) }
+                ?: emptyList(),
+            completedAt = parseInstantOrNull(json.stringOrNull("completedAt")),
+            claimedBy = json.stringOrNull("claimedBy") ?: "",
+            completedBy = json.arrayOrNull("completedBy")
+                ?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
+                ?: emptyList(),
+            comments = json.arrayOrNull("comments")
+                ?.mapNotNull { it as? JsonObject }
+                ?.map { HomeworkComment.fromJson(it) }
+                ?: emptyList(),
         )
     }
 }

@@ -1,5 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Android 11+ sesle giriş için konuşma tanıma uygulamalarını görebilmek -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
     <!-- Eşleşme (ortak ödev) senkronizasyonu için internet erişimi -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Android 13+ bildirim izni -->
@@ -34,6 +41,24 @@
         <receiver
             android:name=".platform.NotificationReceiver"
             android:exported="false" />
+
+        <!-- Günlük sabah özeti bildirimini gösterir. -->
+        <receiver
+            android:name=".platform.DailySummaryReceiver"
+            android:exported="false" />
+
+        <!-- Ana ekran ödev widget'ı. -->
+        <receiver
+            android:name=".widget.OtsWidgetProvider"
+            android:exported="true"
+            android:label="ÖTS Ödevler">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ots_widget_info" />
+        </receiver>
 
         <!-- Cihaz yeniden başladığında / uygulama güncellendiğinde hatırlatmaları geri yükler. -->
         <receiver

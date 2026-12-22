@@ -15,6 +15,15 @@ Android telefon ve Windows bilgisayarda aynı kod tabanıyla çalışır.
 - **Uygulama içi güncelleme:** Üst çubuktaki güncelleme simgesiyle açılan ekrandan GitHub'da yayınlanan yeni sürümler denetlenir. Güncelleme kaynağı olarak ana depo (`mustafacetinkol7070/ots`) ya da fork (`ege-kilavuz/ots`) seçilebilir; seçim cihazda `update.json` içinde saklanır. Android'de yeni APK indirilip kurulum ekranı açılır; masaüstünde sürüm sayfası açılır.
 - **Hesap ve bulut yedekleme:** Eşleşme sekmesinden e-posta ve şifreyle hesap oluşturulur ya da giriş yapılır. Kişisel ödevler, silme kayıtları ve eşleşme grubu bilgisi hesaba bağlı olarak Firestore'da yedeklenir; telefon ile bilgisayarda aynı hesapla giriş yapınca ödevler ve eşleşme geri gelir, uygulama silinip yeniden kurulsa da veriler kaybolmaz. Fotoğraflar cihazda kalır.
 - **Çevrimdışı çalışma:** Ödevler cihazda saklanır. İnternet yokken eklenen ortak ödevler bağlantı gelince otomatik olarak eşitlenir.
+- **Tema:** Açık, koyu ve sistem teması; seçim **İstatistik ve Ayarlar** ekranından yapılır ve cihazda saklanır.
+- **Ana ekran widget'ı (Android):** Bekleyen en yakın ödevleri ana ekranda gösteren ÖTS widget'ı; ödev eklendikçe/silindikçe otomatik güncellenir.
+- **Alt görevler ve öncelik:** Ödevlere adım adım kontrol listesi (ilerleme çubuğuyla) ve Düşük/Orta/Yüksek öncelik eklenebilir; listeler önceliğe göre sıralanır. Dersler otomatik olarak renklendirilir.
+- **Hızlı ekleme:** "Matematik 25 sayfa yarın 19:00" gibi doğal dilde yazma ya da mikrofonla sesle söyleme; ders, tarih ve saat otomatik ayrıştırılır.
+- **Paylaşım ve yedekleme:** Ödev paylaşma, JSON yedeği dışa/içe aktarma, yazdırılabilir haftalık liste (HTML/PDF), takvim (`.ics`) dosyası dışa aktarma.
+- **Bildirimler:** Hazır hatırlatıcı şablonları, bildirimden "10 dk ertele / 1 saat ertele" ve ayarlanabilir günlük sabah özeti.
+- **İstatistik ve çalışma planı:** Bekleyen/tamamlanan/gecikmiş sayıları, tamamlama serisi (streak), son 7 gün grafiği, derse göre dağılım ve öncelikli akıllı çalışma planı.
+- **Fotoğraftan metin (OCR):** Fotoğraftaki yazıyı ML Kit ile tanıyıp ödevin başlığına ve notuna aktarma (Android).
+- **Eşleşme işbirliği:** Ortak ödevde sorumlu üstlenme, tamamlayan sayısı ve ödev üzerine yorumlar.
 
 ## Teknolojiler
 
@@ -22,7 +31,7 @@ Android telefon ve Windows bilgisayarda aynı kod tabanıyla çalışır.
 - kotlinx.serialization - JSON veri saklama ve senkronizasyon biçimi
 - OkHttp - Firebase REST API üzerinden eşleşme senkronizasyonu ve hesap yedeklemesi (Firebase Authentication + Cloud Firestore) ve GitHub Releases API üzerinden uygulama içi güncelleme denetimi/indirme
 - GitHub Actions - her push/PR'da masaüstü testleri ve Android debug derlemesi; `main` dalına her push'ta sürüm otomatik ilerletilip kararlı debug APK yayınlanır
-- Android: AlarmManager + NotificationManager (yerel bildirimler), ActivityResult (galeri/kamera), FileProvider (fotoğraf ve güncelleme APK'sı)
+- Android: AlarmManager + NotificationManager (yerel bildirimler, günlük özet, erteleme), AppWidget (ana ekran widget'ı), ActivityResult (galeri/kamera, dosya seçme/kaydetme, konuşma tanıma), ML Kit metin tanıma, FileProvider (fotoğraf ve güncelleme APK'sı)
 - Masaüstü: Swing/JFileChooser (fotoğraf seçimi), AWT panosu, Desktop.browse
 
 Tüm uygulama kodu `composeApp/src/jvmCommonMain` altındadır; platforma özel kısımlar (bildirim, fotoğraf seçici, giriş noktaları, pano) `androidMain` ve `desktopMain` altında ayrılmıştır.

@@ -45,6 +45,9 @@ kotlin {
                 implementation(libs.androidx.activity.compose)
                 implementation(libs.androidx.core.ktx)
                 implementation(libs.kotlinx.coroutines.android)
+                // Fotoğraftaki yazıyı ödeve aktarma (OCR). Play Hizmetleri üzerinden
+                // model indirir; APK boyutunu şişirmez.
+                implementation(libs.mlkit.text.recognition)
             }
         }
         val desktopMain by getting {
@@ -108,8 +111,22 @@ android {
             signingConfig = signingConfigs.getByName("otsUpdate")
         }
         release {
-            isMinifyEnabled = false
+            // Play Store AAB'si için R8 küçültme ve kullanılmayan kaynakları atma.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            // Yerel/CI imzası; Play Store yüklemesi için ayrı yükleme anahtarı kullanılmalıdır.
             signingConfig = signingConfigs.getByName("otsUpdate")
+        }
+    }
+
+    bundle {
+        // Dil ve yoğunluk bölmelerini kapatma; tüm diller tek AAB içinde kalsın.
+        language {
+            enableSplit = false
         }
     }
 }

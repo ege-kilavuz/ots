@@ -33,10 +33,12 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Notes
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -55,6 +57,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -102,13 +105,18 @@ import com.example.proje.data.HomeworkStore
 import com.example.proje.kCollapsedSubjectCount
 import com.example.proje.kMaarifSubjects
 import com.example.proje.model.Homework
+import com.example.proje.model.Priority
 import com.example.proje.model.QuestionItem
 import com.example.proje.model.Reminder
+import com.example.proje.model.Subtask
 import com.example.proje.model.defaultReminders
 import com.example.proje.model.newId
+import com.example.proje.platform.recognizeTextFromImage
 import com.example.proje.platform.rememberPhotoPicker
+import com.example.proje.platform.rememberSpeechInputLauncher
 import com.example.proje.service.SyncException
 import com.example.proje.service.SyncService
+import com.example.proje.service.parseQuickAdd
 import com.example.proje.util.dateOnly
 import com.example.proje.util.formatLongDate
 import com.example.proje.util.relativeDueLabel
@@ -126,6 +134,22 @@ private class QuestionDraft(
 ) {
     var question: String by mutableStateOf(question)
     var answer: String by mutableStateOf(answer)
+}
+
+private data class ReminderPreset(
+    val label: String,
+    val daysBefore: Int,
+    val hour: Int,
+    val minute: Int,
+)
+
+private class SubtaskDraft(
+    val id: String,
+    text: String = "",
+    done: Boolean = false,
+) {
+    var text: String by mutableStateOf(text)
+    var done: Boolean by mutableStateOf(done)
 }
 
 private val reminderComparator = Comparator<Reminder> { a, b ->
@@ -174,6 +198,15 @@ fun HomeworkFormPage(
     var removePhoto by remember { mutableStateOf(false) }
     var newPhotoPath by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
+    var priority by remember { mutableStateOf(existing?.priority ?: Priority.MEDIUM) }
+    val subtasks = remember {
+        mutableStateListOf<SubtaskDraft>().apply {
+            existing?.subtasks?.forEach { add(SubtaskDraft(it.id, it.text, it.done)) }
+        }
+    }
+    var subtaskInput by remember { mutableStateOf("") }
+    var ocrLoading by remember { mutableStateOf(false) }
+    var quickText by remember { mutableStateOf("") }
     // null = henüz tür seçilmedi (eşleşme grubundayken "Kişisel" varsayılan yapılmaz).
     var isGroup by remember {
         mutableStateOf<Boolean?>(
@@ -230,6 +263,33 @@ fun HomeworkFormPage(
         return false
     }
 
+    fun applyQuickInput(raw: String) {
+        val parsed = parseQuickAdd(raw, today())
+        if (parsed == null) {
+            showMessage("Önce kısa bir ödev metni yaz ya da söyle.")
+            return
+        }
+        titleValue = parsed.title
+        titleError = null
+        if (parsed.subject != "Genel") subjectValue = parsed.subject
+        dueDate = parsed.dueDate
+        if (parsed.hour != null) {
+            val reminder = Reminder(0, parsed.hour, parsed.minute ?: 0)
+            if (!isDuplicateReminder(reminder, -1)) {
+                reminders.add(reminder)
+                reminders.sortWith(reminderComparator)
+            }
+        }
+        showMessage("Hızlı ekleme ayrıştırıldı: ${parsed.title} • ${formatLongDate(parsed.dueDate)}")
+    }
+
+    val speech = rememberSpeechInputLauncher { recognized ->
+        if (!recognized.isNullOrBlank()) {
+            quickText = recognized
+            applyQuickInput(recognized)
+        }
+    }
+
     fun save() {
         if (saving) return
         val title = titleValue.trim()
@@ -247,6 +307,10 @@ fun HomeworkFormPage(
             val a = draft.answer.trim()
             if (q.isEmpty()) null else QuestionItem(draft.id, q, a)
         }
+        val builtSubtasks = subtasks.mapNotNull { draft ->
+            val text = draft.text.trim()
+            if (text.isEmpty()) null else Subtask(draft.id, text, draft.done)
+        }
         val now = Instant.now()
         try {
             if (editing && existing != null) {
@@ -256,6 +320,8 @@ fun HomeworkFormPage(
                 existing.note = note
                 existing.questions = builtQuestions
                 existing.reminders = reminders.toList()
+                existing.priority = priority
+                existing.subtasks = builtSubtasks
                 existing.updatedAt = now
                 store.updateHomework(
                     existing,
@@ -279,6 +345,8 @@ fun HomeworkFormPage(
                     reminders = reminders.toList(),
                     groupCode = if (makeGroup) sync.currentGroupCode else null,
                     addedBy = if (makeGroup) sync.displayNameValue.trim() else "",
+                    priority = priority,
+                    subtasks = builtSubtasks,
                     createdAt = now,
                     updatedAt = now,
                 )
@@ -341,7 +409,7 @@ fun HomeworkFormPage(
     }
 
     Scaffold(
-        containerColor = ScaffoldBackground,
+        containerColor = scheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
@@ -476,6 +544,62 @@ fun HomeworkFormPage(
                     }
                 }
                 Spacer(Modifier.height(16.dp))
+
+                // ------------------------------------------------- Hızlı ekle
+                if (!editing) {
+                    OtsCard(padding = PaddingValues(12.dp)) {
+                        Column {
+                            Text(
+                                "Hızlı ekle",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.W700),
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                "Örn: \"Matematik 25 sayfa yarın 19:00\" yaz; dersi, tarihi ve saati otomatik ayıralım.",
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, color = scheme.onSurfaceVariant),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = quickText,
+                                onValueChange = { quickText = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text("Fizik 20 sayfa yarın 19:00") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                trailingIcon = if (speech.isAvailable) {
+                                    {
+                                        IconButton(onClick = { speech.start() }) {
+                                            Icon(Icons.Outlined.Mic, contentDescription = "Sesle söyle")
+                                        }
+                                    }
+                                } else {
+                                    null
+                                },
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = { applyQuickInput(quickText) },
+                                    enabled = quickText.isNotBlank(),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                ) {
+                                    Text("Uygula", style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp))
+                                }
+                                if (speech.isAvailable) {
+                                    OutlinedButton(
+                                        onClick = { speech.start() },
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                    ) {
+                                        Icon(Icons.Outlined.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.size(6.dp))
+                                        Text("Sesle söyle", style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
 
                 // ---------------------------------------------------- Başlık
                 OutlinedTextField(
@@ -644,7 +768,29 @@ fun HomeworkFormPage(
                         ),
                     )
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(18.dp))
+
+                // ---------------------------------------------------- Öncelik
+                SectionTitle(Icons.Outlined.Flag, "Öncelik")
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    for (p in Priority.entries) {
+                        FilterChip(
+                            selected = priority == p,
+                            onClick = { priority = p },
+                            label = { Text(p.label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp)) },
+                            leadingIcon = if (priority == p) {
+                                { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
 
                 // ---------------------------------------------- Teslim tarihi
                 Row(
@@ -778,6 +924,65 @@ fun HomeworkFormPage(
                 )
                 Spacer(Modifier.height(22.dp))
 
+                // ------------------------------------------------ Alt görevler
+                SectionTitle(Icons.Outlined.Notes, "Alt görevler / Kontrol listesi (isteğe bağlı)")
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Ödevi adımlara böl: ilerleme çubuğu kartlarda ve detayda görünür.",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, color = scheme.onSurfaceVariant),
+                )
+                Spacer(Modifier.height(10.dp))
+                for (i in subtasks.indices) {
+                    val draft = subtasks[i]
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = draft.done,
+                            onCheckedChange = { draft.done = it },
+                        )
+                        OutlinedTextField(
+                            value = draft.text,
+                            onValueChange = { draft.text = it },
+                            modifier = Modifier.weight(1f),
+                            placeholder = { Text("Alt görev ${i + 1}") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(10.dp),
+                        )
+                        IconButton(onClick = { subtasks.removeAt(i) }) {
+                            Icon(Icons.Outlined.Delete, contentDescription = "Alt görevi sil", tint = scheme.error)
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = subtaskInput,
+                        onValueChange = { subtaskInput = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("Yeni alt görev ekle...") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                    )
+                    Spacer(Modifier.size(6.dp))
+                    IconButton(
+                        onClick = {
+                            val text = subtaskInput.trim()
+                            if (text.isNotEmpty()) {
+                                subtasks.add(SubtaskDraft(newId(), text))
+                                subtaskInput = ""
+                            }
+                        },
+                        enabled = subtaskInput.isNotBlank(),
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = "Alt görev ekle", tint = scheme.primary)
+                    }
+                }
+                Spacer(Modifier.height(22.dp))
+
                 // ---------------------------------------------------- Fotoğraf
                 SectionTitle(Icons.Outlined.PhotoCamera, "Fotoğraf (isteğe bağlı)")
                 Spacer(Modifier.height(8.dp))
@@ -846,6 +1051,43 @@ fun HomeworkFormPage(
                             Spacer(Modifier.size(8.dp))
                             Text("Kamera ile çek")
                         }
+                    }
+                }
+                if (photoFile != null) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            if (ocrLoading) return@OutlinedButton
+                            val path = photoFile.absolutePath
+                            ocrLoading = true
+                            scope.launch {
+                                val text = try {
+                                    recognizeTextFromImage(path)
+                                } catch (_: Exception) {
+                                    null
+                                }
+                                ocrLoading = false
+                                if (text.isNullOrBlank()) {
+                                    showMessage("Fotoğrafta okunacak yazı bulunamadı ya da bu cihazda desteklenmiyor.")
+                                } else {
+                                    val clean = text.trim()
+                                    val firstLine = clean.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+                                    if (titleValue.isBlank() && firstLine.isNotEmpty()) {
+                                        val parsed = parseQuickAdd(firstLine, today())
+                                        titleValue = (parsed?.title ?: firstLine).take(80)
+                                        titleError = null
+                                        if (parsed != null && parsed.subject != "Genel") subjectValue = parsed.subject
+                                    }
+                                    noteValue = if (noteValue.isBlank()) clean else noteValue.trimEnd() + "\n\n" + clean
+                                    showMessage("Fotoğraftaki yazı ödeve aktarıldı.")
+                                }
+                            }
+                        },
+                        enabled = !ocrLoading,
+                    ) {
+                        Icon(Icons.Outlined.Notes, contentDescription = null)
+                        Spacer(Modifier.size(8.dp))
+                        Text(if (ocrLoading) "Fotoğraf okunuyor..." else "Fotoğraftaki yazıyı ödeve aktar")
                     }
                 }
                 Spacer(Modifier.height(22.dp))
@@ -1087,6 +1329,36 @@ private fun ReminderDialog(
                                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
                                 )
                             },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Hazır şablonlar",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.W600),
+                )
+                Spacer(Modifier.height(6.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    val presets = listOf(
+                        ReminderPreset("1 gün önce 19:00", 1, 19, 0),
+                        ReminderPreset("Teslim günü 09:00", 0, 9, 0),
+                        ReminderPreset("Teslim günü 18:00", 0, 18, 0),
+                        ReminderPreset("3 gün önce 18:00", 3, 18, 0),
+                        ReminderPreset("1 hafta önce 20:00", 7, 20, 0),
+                    )
+                    for (preset in presets) {
+                        FilterChip(
+                            selected = parsedDays == preset.daysBefore && hour == preset.hour && minute == preset.minute,
+                            onClick = {
+                                daysText = "${preset.daysBefore}"
+                                hour = preset.hour
+                                minute = preset.minute
+                                daysError = null
+                            },
+                            label = { Text(preset.label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp)) },
                         )
                     }
                 }

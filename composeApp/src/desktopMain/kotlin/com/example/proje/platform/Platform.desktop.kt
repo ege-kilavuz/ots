@@ -1,7 +1,9 @@
 package com.example.proje.platform
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import java.awt.Desktop
@@ -81,4 +83,88 @@ actual fun rememberPhotoPicker(onPicked: (String?) -> Unit): PhotoPickerLauncher
             override val canTakePhoto: Boolean = false
         }
     }
+}
+
+actual fun shareText(text: String, subject: String): Boolean {
+    return try {
+        copyToClipboard(text)
+        true
+    } catch (_: Exception) {
+        false
+    }
+}
+
+@Composable
+actual fun rememberTextExportLauncher(onResult: (Boolean, String?) -> Unit): TextExportLauncher {
+    val latest by rememberUpdatedState(onResult)
+    return remember {
+        object : TextExportLauncher {
+            override fun save(suggestedName: String, mimeType: String, content: String) {
+                try {
+                    val chooser = JFileChooser()
+                    chooser.dialogTitle = "Kaydet"
+                    chooser.selectedFile = File(suggestedName)
+                    if (chooser.showSaveDialog(null) == JFileChooser.APPROVE_OPTION && chooser.selectedFile != null) {
+                        val file = chooser.selectedFile
+                        file.writeText(content, Charsets.UTF_8)
+                        latest(true, file.absolutePath)
+                    } else {
+                        latest(false, null)
+                    }
+                } catch (e: Exception) {
+                    println("ÖTS: Dosya kaydedilemedi: $e")
+                    latest(false, null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+actual fun rememberTextImportLauncher(onPicked: (String?) -> Unit): TextImportLauncher {
+    val latest by rememberUpdatedState(onPicked)
+    return remember {
+        object : TextImportLauncher {
+            override fun pick() {
+                try {
+                    val chooser = JFileChooser()
+                    chooser.dialogTitle = "Yedek dosyası seç"
+                    chooser.fileFilter = FileNameExtensionFilter("ÖTS yedeği (json, txt)", "json", "txt")
+                    if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION && chooser.selectedFile != null) {
+                        val file = chooser.selectedFile
+                        latest(file.readText(Charsets.UTF_8))
+                    } else {
+                        latest(null)
+                    }
+                } catch (e: Exception) {
+                    println("ÖTS: Dosya okunamadı: $e")
+                    latest(null)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+actual fun rememberSpeechInputLauncher(onResult: (String?) -> Unit): SpeechInputLauncher {
+    val latest by rememberUpdatedState(onResult)
+    return remember {
+        object : SpeechInputLauncher {
+            override val isAvailable: Boolean = false
+            override fun start() {
+                latest(null)
+            }
+        }
+    }
+}
+
+actual suspend fun recognizeTextFromImage(path: String): String? = null
+
+actual fun refreshWidgets() {
+    // Masaüstünde ana ekran widget'ı yok.
+}
+
+@Composable
+actual fun applySystemBarStyle(dark: Boolean) {
+    // Masaüstünde sistem çubuğu yok.
 }

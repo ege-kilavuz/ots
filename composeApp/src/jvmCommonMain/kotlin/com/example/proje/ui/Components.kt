@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Comment
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Quiz
@@ -34,6 +35,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,9 +60,9 @@ import java.io.File
 
 /** Duruma göre renk döndürür (gecikmiş = kırmızı, bugün = turuncu, yaklaşan = ana renk, tamamlanan = yeşil). */
 fun statusColor(status: HomeworkStatus, scheme: androidx.compose.material3.ColorScheme): Color = when (status) {
-    HomeworkStatus.DONE -> DoneGreen
+    HomeworkStatus.DONE -> doneColor(scheme)
     HomeworkStatus.OVERDUE -> scheme.error
-    HomeworkStatus.TODAY -> TodayOrange
+    HomeworkStatus.TODAY -> todayColor(scheme)
     HomeworkStatus.UPCOMING -> scheme.primary
 }
 
@@ -156,6 +158,8 @@ fun HomeworkCard(
     val accent = statusColor(status, scheme)
     val photo = HomeworkStore.instance.photoFile(homework.photoName)
     val hasPhoto = homework.photoName != null && photo != null
+    val subjectAccent = subjectColor(homework.subject)
+    val subj = homework.subject.trim().ifEmpty { "Genel" }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -221,20 +225,43 @@ fun HomeworkCard(
                     }
                 }
                 Spacer(Modifier.height(6.dp))
+                if (homework.subtasks.isNotEmpty()) {
+                    LinearProgressIndicator(
+                        progress = { homework.subtaskProgress },
+                        modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(999.dp)),
+                        color = doneColor(scheme),
+                        trackColor = scheme.surfaceContainerHighest,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Pill(
-                        text = if (homework.subject.isEmpty()) "Genel" else homework.subject,
-                        background = scheme.secondaryContainer,
-                        foreground = scheme.onSecondaryContainer,
+                        text = subj,
+                        background = subjectAccent.copy(alpha = 0.16f),
+                        foreground = subjectAccent,
                     )
                     Pill(
                         text = relativeDueLabel(homework.dueDate, isDone = homework.isDone),
                         background = accent.copy(alpha = 0.12f),
                         foreground = accent,
                     )
+                    if (homework.priority != com.example.proje.model.Priority.MEDIUM && !homework.isDone) {
+                        val pColor = priorityColor(homework.priority)
+                        Pill(
+                            text = homework.priority.label,
+                            background = pColor.copy(alpha = 0.12f),
+                            foreground = pColor,
+                        )
+                    }
+                    if (homework.subtasks.isNotEmpty()) {
+                        Text(
+                            "☑ ${homework.doneSubtaskCount}/${homework.subtasks.size}",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, color = scheme.onSurfaceVariant),
+                        )
+                    }
                     if (homework.isGroupHomework) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
@@ -249,6 +276,37 @@ fun HomeworkCard(
                                 background = scheme.tertiaryContainer,
                                 foreground = scheme.onTertiaryContainer,
                             )
+                        }
+                        if (homework.claimedBy.isNotBlank() && !homework.isDone) {
+                            Text(
+                                "Sorumlu: ${homework.claimedBy.trim()}",
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, color = scheme.onSurfaceVariant),
+                            )
+                        }
+                        if (homework.completedBy.isNotEmpty()) {
+                            Text(
+                                "✔ ${homework.completedBy.size} tamamladı",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.W600,
+                                    color = doneColor(scheme),
+                                ),
+                            )
+                        }
+                        if (homework.comments.isNotEmpty()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.Comment,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                    tint = scheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.width(3.dp))
+                                Text(
+                                    "${homework.comments.size} yorum",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, color = scheme.onSurfaceVariant),
+                                )
+                            }
                         }
                     }
                     if (homework.questions.isNotEmpty()) {
@@ -291,7 +349,7 @@ fun HomeworkCard(
                     Icon(
                         imageVector = if (homework.isDone) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                         contentDescription = if (homework.isDone) "Tamamlanmadı olarak işaretle" else "Tamamlandı olarak işaretle",
-                        tint = if (homework.isDone) DoneGreen else scheme.outline,
+                        tint = if (homework.isDone) doneColor(scheme) else scheme.outline,
                     )
                 }
             }

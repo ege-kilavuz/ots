@@ -2,12 +2,16 @@ package com.example.proje.data
 
 import androidx.compose.runtime.mutableStateOf
 import com.example.proje.model.Homework
+import com.example.proje.model.Subtask
 import com.example.proje.model.newId
 import com.example.proje.platform.AppPaths
+import com.example.proje.platform.refreshWidgets
 import com.example.proje.service.NotificationService
+import com.example.proje.service.SyncService
 import com.example.proje.util.arrayOrNull
 import com.example.proje.util.dateKey
 import com.example.proje.util.daysFromToday
+import com.example.proje.util.isoMillis
 import com.example.proje.util.parseInstantOrNull
 import com.example.proje.util.stringOrNull
 import kotlinx.serialization.json.Json
@@ -107,6 +111,10 @@ class HomeworkStore private constructor() {
         } catch (e: Exception) {
             println("ÖTS: Veriler kaydedilemedi: $e")
         }
+        try {
+            refreshWidgets()
+        } catch (_: Exception) {
+        }
     }
 
     private fun readHomeworks(file: File): List<Homework>? {
@@ -144,6 +152,10 @@ class HomeworkStore private constructor() {
         }
         isLoaded = true
         bump()
+        try {
+            refreshWidgets()
+        } catch (_: Exception) {
+        }
     }
 
     private fun importPhoto(sourcePath: String): String? {
@@ -190,15 +202,19 @@ class HomeworkStore private constructor() {
         versionState.value
         val key = dateKey(day)
         return items.filter { dateKey(it.dueDate) == key }.sortedWith(
-            compareBy<Homework> { it.isDone }.thenBy { it.createdAt },
+            compareBy<Homework> { it.isDone }
+                .thenByDescending { it.priority.ordinal }
+                .thenBy { it.createdAt },
         )
     }
 
-    /** Henüz tamamlanmamış tüm ödevler, teslim tarihine göre (en yakın önce). */
+    /** Henüz tamamlanmamış tüm ödevler, teslim tarihine göre (en yakın önce), aynı günde yüksek öncelik önce. */
     val pending: List<Homework>
         get() {
             versionState.value
-            return items.filter { !it.isDone }.sortedBy { it.dueDate }
+            return items.filter { !it.isDone }.sortedWith(
+                compareBy<Homework> { it.dueDate }.thenByDescending { it.priority.ordinal },
+            )
         }
 
     /** Tamamlanmış ödevler, en yeni teslim tarihi üstte. */
@@ -424,9 +440,119 @@ class HomeworkStore private constructor() {
     fun toggleDone(id: String) {
         val hw = items.firstOrNull { it.id == id } ?: return
         hw.isDone = !hw.isDone
+        val now = Instant.now()
+        hw.completedAt = if (hw.isDone) now else null
+        if (hw.isGroupHomework) {
+            val who = SyncService.instance.displayNameValue.trim().ifEmpty { "Öğrenci" }
+            hw.completedBy = if (hw.isDone) {
+                (hw.completedBy + who).distinct()
+            } else {
+                hw.completedBy.filterNot { it == who }
+            }
+        }
+        hw.updatedAt = now
+        notifyAndSync()
+        persist()
+    }
+
+    /** Alt görevin tamamlanma durumunu değiştirir. */
+    fun toggleSubtask(homeworkId: String, subtaskId: String) {
+        val hw = items.firstOrNull { it.id == homeworkId } ?: return
+        val index = hw.subtasks.indexOfFirst { it.id == subtaskId }
+        if (index < 0) return
+        val updated = hw.subtasks.toMutableList()
+        val current = updated[index]
+        updated[index] = current.copy(done = !current.done)
+        hw.subtasks = updated
         hw.updatedAt = Instant.now()
         notifyAndSync()
         persist()
+    }
+
+    /** Eşleşme ödevine yorum ekler. */
+    fun addComment(homeworkId: String, text: String) {
+        val hw = items.firstOrNull { it.id == homeworkId } ?: return
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        val who = SyncService.instance.displayNameValue.trim().ifEmpty { "Öğrenci" }
+        val now = Instant.now()
+        hw.comments = hw.comments + com.example.proje.model.HomeworkComment(
+            id = newId(),
+            author = who,
+            text = trimmed,
+            createdAt = now,
+        )
+        hw.updatedAt = now
+        notifyAndSync()
+        persist()
+    }
+
+    /** Eşleşme ödevini üstlenme durumunu değiştirir. */
+    fun setClaimedBy(homeworkId: String, claimed: Boolean) {
+        val hw = items.firstOrNull { it.id == homeworkId } ?: return
+        if (!hw.isGroupHomework) return
+        val who = SyncService.instance.displayNameValue.trim().ifEmpty { "Öğrenci" }
+        hw.claimedBy = if (claimed) who else ""
+        hw.updatedAt = Instant.now()
+        notifyAndSync()
+        persist()
+    }
+
+    /** Tüm ödevleri sürüm ve dışa aktarma bilgisiyle JSON yedeğine çevirir. */
+    fun exportBackupJson(): String {
+        versionState.value
+        return buildJsonObject {
+            put("app", "ÖTS")
+            put("version", 1)
+            put("exportedAt", isoMillis(Instant.now()))
+            put("homeworks", buildJsonArray { items.forEach { add(it.toJson()) } })
+        }.toString()
+    }
+
+    /** JSON yedeğini içe aktarır. Aynı kimlikli ödevlerde yalnızca daha yeni sürüm güncellenir. */
+    fun importBackupJson(raw: String): ImportResult {
+        val text = raw.trim()
+        if (text.isEmpty()) throw IllegalArgumentException("Yedek dosyası boş.")
+        val decoded = try {
+            Json.parseToJsonElement(text) as? JsonObject
+        } catch (_: Exception) {
+            null
+        } ?: throw IllegalArgumentException("Geçerli bir ÖTS yedek dosyası değil.")
+        val list = decoded.arrayOrNull("homeworks")
+            ?: throw IllegalArgumentException("Yedek dosyasında ödev listesi bulunamadı.")
+        var added = 0
+        var updated = 0
+        var skipped = 0
+        for (element in list) {
+            val obj = element as? JsonObject
+            if (obj == null) {
+                skipped++
+                continue
+            }
+            val id = obj.stringOrNull("id")
+            if (id.isNullOrEmpty()) {
+                skipped++
+                continue
+            }
+            val existing = items.firstOrNull { it.id == id }
+            if (existing == null) {
+                items.add(Homework.fromJson(obj))
+                added++
+            } else {
+                val remoteTime = parseInstantOrNull(obj.stringOrNull("updatedAt"))
+                if (remoteTime != null && remoteTime.isAfter(existing.updatedAt)) {
+                    if (existing.isGroupHomework) existing.applySyncJson(obj) else existing.applyAccountJson(obj)
+                    updated++
+                } else {
+                    skipped++
+                }
+            }
+        }
+        if (added > 0 || updated > 0) {
+            notifyAndSync()
+            persist()
+        }
+        return ImportResult(added = added, updated = updated, skipped = skipped)
     }
 
     /** Testlerde depoyu sıfırdan yüklemek için. */
@@ -438,3 +564,10 @@ class HomeworkStore private constructor() {
 
     fun touchNow(): Instant = Instant.now()
 }
+
+/** Yedek içe aktarma sonucu. */
+data class ImportResult(
+    val added: Int,
+    val updated: Int,
+    val skipped: Int,
+)

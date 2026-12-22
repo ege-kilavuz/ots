@@ -19,8 +19,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Assignment
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.EventNote
@@ -50,7 +52,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.proje.data.HomeworkStore
 import com.example.proje.model.Homework
+import com.example.proje.model.Reminder
+import com.example.proje.model.defaultReminders
+import com.example.proje.model.newId
+import com.example.proje.platform.rememberSpeechInputLauncher
+import com.example.proje.service.parseQuickAdd
 import com.example.proje.util.daysFromToday
+import com.example.proje.util.today
 
 @Composable
 fun HomeworkListPage(
@@ -61,6 +69,32 @@ fun HomeworkListPage(
     store.version
     val scheme = MaterialTheme.colorScheme
     var query by remember { mutableStateOf("") }
+    var quickInput by remember { mutableStateOf("") }
+
+    fun submitQuick(raw: String) {
+        val parsed = parseQuickAdd(raw, today()) ?: return
+        val reminders = if (parsed.hour != null) {
+            listOf(Reminder(0, parsed.hour, parsed.minute ?: 0))
+        } else {
+            defaultReminders()
+        }
+        val hw = Homework(
+            id = newId(),
+            title = parsed.title,
+            subject = parsed.subject,
+            dueDate = parsed.dueDate,
+            reminders = reminders,
+        )
+        store.addHomework(hw)
+        quickInput = ""
+    }
+
+    val speech = rememberSpeechInputLauncher { recognized ->
+        if (!recognized.isNullOrBlank()) {
+            quickInput = recognized
+            submitQuick(recognized)
+        }
+    }
     val normQuery = normalize(query)
 
     if (store.all.isEmpty()) {
@@ -85,6 +119,7 @@ fun HomeworkListPage(
             normalize(it.title).contains(normQuery) ||
                 normalize(it.subject).contains(normQuery) ||
                 normalize(it.note).contains(normQuery) ||
+                it.subtasks.any { s -> normalize(s.text).contains(normQuery) } ||
                 it.questions.any { q ->
                     normalize(q.question).contains(normQuery) || normalize(q.answer).contains(normQuery)
                 }
@@ -109,10 +144,10 @@ fun HomeworkListPage(
     }
     val sections = listOf(
         SectionData("Gecikmiş", "Teslim tarihi geçti", overdue, scheme.error, Icons.Rounded.Warning),
-        SectionData("Bugün", "Bugün teslim edilmeli", todayItems, TodayOrange, Icons.Rounded.Today),
+        SectionData("Bugün", "Bugün teslim edilmeli", todayItems, todayColor(scheme), Icons.Rounded.Today),
         SectionData("Önümüzdeki 7 Gün", "Bu hafta içinde teslim edilecek", weekItems, scheme.primary, Icons.Rounded.DateRange),
         SectionData("Daha Sonra", "Bir haftadan uzak ödevler", laterItems, scheme.primary, Icons.Rounded.EventNote),
-        SectionData("Tamamlananlar", "İşaretlediğin ödevler", completed, DoneGreen, Icons.Rounded.TaskAlt),
+        SectionData("Tamamlananlar", "İşaretlediğin ödevler", completed, doneColor(scheme), Icons.Rounded.TaskAlt),
     )
     val totalFound = pending.size + completed.size
 
@@ -167,6 +202,44 @@ fun HomeworkListPage(
             } else {
                 Spacer(Modifier.height(4.dp))
             }
+            OtsCard(
+                modifier = Modifier.padding(top = 8.dp),
+                padding = PaddingValues(10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = quickInput,
+                        onValueChange = { quickInput = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = {
+                            Text(
+                                "Hızlı ekle: Fizik 20 sayfa yarın 19:00",
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, color = scheme.onSurfaceVariant.copy(alpha = 0.7f)),
+                            )
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                        trailingIcon = if (speech.isAvailable) {
+                            {
+                                IconButton(onClick = { speech.start() }) {
+                                    Icon(Icons.Outlined.Mic, contentDescription = "Sesle ekle", tint = scheme.primary)
+                                }
+                            }
+                        } else {
+                            null
+                        },
+                    )
+                    Spacer(Modifier.size(4.dp))
+                    IconButton(
+                        onClick = { submitQuick(quickInput) },
+                        enabled = quickInput.isNotBlank(),
+                    ) {
+                        Icon(Icons.Rounded.Add, contentDescription = "Hızlı ekle", tint = scheme.primary)
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
             if (hasQuery && totalFound == 0) {
                 Box(Modifier.padding(top = 28.dp)) {
                     EmptyState(
