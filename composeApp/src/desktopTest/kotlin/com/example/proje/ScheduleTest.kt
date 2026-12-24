@@ -8,7 +8,6 @@ import com.example.proje.model.kMaxLessonPeriod
 import com.example.proje.platform.AppPaths
 import com.example.proje.service.LessonDueSuggestionKind
 import com.example.proje.service.autoDueDateForSubject
-import com.example.proje.service.firstLessonDateOfNextWeek
 import com.example.proje.service.groupLessonSlots
 import com.example.proje.service.lessonDaysLabel
 import com.example.proje.service.lessonDueSuggestions
@@ -17,6 +16,7 @@ import com.example.proje.service.nextLessonDate
 import com.example.proje.service.normalizeLessonSubject
 import com.example.proje.service.parseQuickAdd
 import com.example.proje.service.resolveQuickAddDueDate
+import com.example.proje.service.sameLessonDayNextWeek
 import com.example.proje.service.slotsForDay
 import com.example.proje.service.slotsForSubject
 import com.example.proje.service.validateLessonSlot
@@ -349,7 +349,7 @@ class ScheduleTest {
             LessonSlot("m1", dayOfWeek = 1, period = 1, subject = "Matematik"),
             LessonSlot("m2", dayOfWeek = 4, period = 1, subject = "Matematik"),
         )
-        // Pazartesi (Matematik günü): Bugün, Sonraki ders (Perşembe), Haftaya (Pazartesi).
+        // Pazartesi (Matematik günü): Bugün, Sonraki ders (Perşembe), Haftaya (gelecek Perşembe).
         val onMonday = lessonDueSuggestions(mathMonThu, "Matematik", monday)
         assertEquals(
             listOf(
@@ -359,36 +359,50 @@ class ScheduleTest {
             ),
             onMonday.map { it.kind },
         )
-        assertEquals(listOf(monday, thursday, monday.plusDays(7)), onMonday.map { it.date })
+        assertEquals(listOf(monday, thursday, thursday.plusDays(7)), onMonday.map { it.date })
         assertEquals("Bugün", onMonday[0].label)
         assertEquals("Sonraki ders", onMonday[1].label)
         assertEquals("Haftaya", onMonday[2].label)
 
-        // Çarşamba: bugün ders yok; Sonraki ders Perşembe, Haftaya Pazartesi.
+        // Çarşamba: bugün ders yok; Sonraki ders Perşembe, Haftaya gelecek Perşembe.
         val onWednesday = lessonDueSuggestions(mathMonThu, "MATEMATİK", wednesday)
         assertEquals(
             listOf(LessonDueSuggestionKind.NEXT_LESSON, LessonDueSuggestionKind.NEXT_WEEK),
             onWednesday.map { it.kind },
         )
         assertEquals(thursday, onWednesday[0].date)
-        assertEquals(monday.plusDays(7), onWednesday[1].date)
+        assertEquals(thursday.plusDays(7), onWednesday[1].date)
 
-        // Pazar: sonraki ders zaten gelecek hafta Pazartesi; tek seçenek.
+        // Cuma: sonraki ders Pazartesi, Haftaya bir hafta sonraki Pazartesi.
+        val friday = monday.plusDays(4)
+        val onFriday = lessonDueSuggestions(mathMonThu, "Matematik", friday)
+        assertEquals(
+            listOf(LessonDueSuggestionKind.NEXT_LESSON, LessonDueSuggestionKind.NEXT_WEEK),
+            onFriday.map { it.kind },
+        )
+        assertEquals(monday.plusDays(7), onFriday[0].date)
+        assertEquals(monday.plusDays(14), onFriday[1].date)
+
+        // Pazar: sonraki ders Pazartesi; Haftaya onun bir hafta sonrası.
         val sunday = monday.plusDays(6)
         val onSunday = lessonDueSuggestions(mathMonThu, "Matematik", sunday)
-        assertEquals(1, onSunday.size)
-        assertEquals(LessonDueSuggestionKind.NEXT_LESSON, onSunday[0].kind)
+        assertEquals(2, onSunday.size)
         assertEquals(monday.plusDays(7), onSunday[0].date)
-        assertEquals("Sonraki ders (Haftaya)", onSunday[0].label)
+        assertEquals(monday.plusDays(14), onSunday[1].date)
 
-        // Gelecek haftanın ilk ders günü.
-        assertEquals(monday.plusDays(7), firstLessonDateOfNextWeek(mathMonThu, "Matematik", monday))
-        assertEquals(monday.plusDays(7), firstLessonDateOfNextWeek(mathMonThu, "Matematik", thursday))
+        // Tek günlü ders: sonraki dersle haftaya seçeneği aynı günün bir hafta arayla hâli.
+        val onlyFriday = listOf(LessonSlot("f", dayOfWeek = 5, period = 1, subject = "Kimya"))
+        val fridayChems = lessonDueSuggestions(onlyFriday, "Kimya", tuesday)
+        assertEquals(listOf(friday, friday.plusDays(7)), fridayChems.map { it.date })
 
         // Programda olmayan ders ya da boş ders adı: öneri yok.
         assertTrue(lessonDueSuggestions(mathMonThu, "Kimya", monday).isEmpty())
         assertTrue(lessonDueSuggestions(mathMonThu, "", monday).isEmpty())
-        assertNull(firstLessonDateOfNextWeek(mathMonThu, "Kimya", monday))
+
+        // Yardımcı fonksiyon: sonraki dersin haftaya karşılığı.
+        assertEquals(thursday.plusDays(7), sameLessonDayNextWeek(mathMonThu, "Matematik", monday))
+        assertEquals(monday.plusDays(14), sameLessonDayNextWeek(mathMonThu, "Matematik", friday))
+        assertNull(sameLessonDayNextWeek(mathMonThu, "Kimya", monday))
     }
 
     @Test

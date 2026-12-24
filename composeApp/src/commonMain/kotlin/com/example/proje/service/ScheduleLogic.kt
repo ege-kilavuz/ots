@@ -140,25 +140,16 @@ fun lessonDaysLabel(slots: List<LessonSlot>, subject: String): String {
 }
 
 /**
- * [subject] dersinin [from] tarihinden sonraki **haftanın** (ertesi Pazartesi'den
- * başlayarak) ilk ders günü. O hafta o ders yoksa null döner.
+ * "Haftaya" seçeneğinin tarihi: [from] tarihinden sonraki ilk ders gününün
+ * ([nextLessonDate]) aynı gününün bir haftası, yani o dersin **haftaya** olan
+ * karşılığı. Örn. Pazartesi + Perşembe Matematik ise Pazartesi günü "Sonraki ders"
+ * Perşembe, "Haftaya" ise gelecek haftaki Perşembe'dir. Programda o ders yoksa null.
  */
-fun firstLessonDateOfNextWeek(
+fun sameLessonDayNextWeek(
     slots: List<LessonSlot>,
     subject: String,
     from: LocalDate,
-): LocalDate? {
-    val key = lessonSubjectKey(subject)
-    if (key.isEmpty()) return null
-    val days = slots.filter { lessonSubjectKey(it.subject) == key }.map { it.dayOfWeek }.toSet()
-    if (days.isEmpty()) return null
-    val nextMonday = from.minusDays((from.dayOfWeek.value - 1).toLong()).plusDays(7)
-    for (offset in 0..6) {
-        val candidate = nextMonday.plusDays(offset.toLong())
-        if (candidate.dayOfWeek.value in days) return candidate
-    }
-    return null
-}
+): LocalDate? = nextLessonDate(slots, subject, from, inclusive = false)?.plusDays(7)
 
 /** Ödev formundaki teslim tarihi hızlı seçeneğinin türü. */
 enum class LessonDueSuggestionKind { TODAY, NEXT_LESSON, NEXT_WEEK }
@@ -179,10 +170,9 @@ data class LessonDueSuggestion(
  * - Bugün o ders varsa "Bugün" (bugünün tarihi),
  * - Bugünden **sonraki** ilk ders günü "Sonraki ders" (örn. Pazartesi ve Perşembe
  *   Matematik varsa Pazartesi günü Perşembe'yi önerir),
- * - Gelecek haftanın ilk ders günü "Haftaya".
+ * - Aynı ders gününün **haftaya** karşılığı "Haftaya" (sonraki dersin bir hafta
+ *   sonrası; örn. Pazartesi günü Perşembe dersi için gelecek haftaki Perşembe).
  *
- * Aynı tarih iki seçeneğe düşerse (ör. Pazar günü sonraki ders zaten gelecek
- * Pazartesi olur) tek seçenek "Sonraki ders (Haftaya)" olarak gösterilir.
  * Ders programda yoksa boş liste döner.
  */
 fun lessonDueSuggestions(
@@ -199,13 +189,9 @@ fun lessonDueSuggestions(
         result.add(LessonDueSuggestion(LessonDueSuggestionKind.TODAY, "Bugün", today))
     }
     val next = nextLessonDate(slots, subject, today, inclusive = false)
-    val nextWeek = firstLessonDateOfNextWeek(slots, subject, today)
     if (next != null) {
-        val label = if (nextWeek != null && next == nextWeek) "Sonraki ders (Haftaya)" else "Sonraki ders"
-        result.add(LessonDueSuggestion(LessonDueSuggestionKind.NEXT_LESSON, label, next))
-    }
-    if (nextWeek != null && nextWeek != next) {
-        result.add(LessonDueSuggestion(LessonDueSuggestionKind.NEXT_WEEK, "Haftaya", nextWeek))
+        result.add(LessonDueSuggestion(LessonDueSuggestionKind.NEXT_LESSON, "Sonraki ders", next))
+        result.add(LessonDueSuggestion(LessonDueSuggestionKind.NEXT_WEEK, "Haftaya", next.plusDays(7)))
     }
     return result
 }
