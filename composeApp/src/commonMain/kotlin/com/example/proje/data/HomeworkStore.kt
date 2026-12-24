@@ -24,6 +24,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import com.example.proje.platform.OtsFile
+import com.example.proje.platform.compressJpeg
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 
@@ -154,21 +155,30 @@ class HomeworkStore private constructor() {
     private fun importPhoto(sourcePath: String): String? {
         return try {
             val source = OtsFile(sourcePath)
-            var ext = ".jpg"
-            val name = source.name
-            val dot = name.lastIndexOf('.')
-            if (dot >= 0) {
-                val candidate = name.substring(dot).lowercase()
-                if (candidate.length <= 6) ext = candidate
-            }
-            val fileName = "img_${newId()}$ext"
+            val rawBytes = source.readBytes()
+            // Fotoğrafları cihazda da sıkıştır: web'de tarayıcı kotasını,
+            // tüm platformlarda bulut eşitleme boyutunu küçük tutar.
+            val bytes = compressJpeg(rawBytes, 1280, 82) ?: rawBytes
+            val fileName = "img_${newId()}.jpg"
             AppPaths.photosDir.mkdirs()
-            source.copyTo(OtsFile(AppPaths.photosDir, fileName), overwrite = true)
+            OtsFile(AppPaths.photosDir, fileName).writeBytes(bytes)
+            // Web'de seçici geçici dosyasını temizle.
+            if (sourcePath.replace('\\', '/').contains("/tmp/pick_")) {
+                try {
+                    source.delete()
+                } catch (_: Exception) {
+                }
+            }
             fileName
         } catch (e: Exception) {
             println("ÖTS: Fotoğraf kopyalanamadı: $e")
             null
         }
+    }
+
+    /** Eşitleme sonrası indirilen fotoğrafların arayüze yansıması için. */
+    fun refreshAfterPhotoSync() {
+        bump()
     }
 
     private fun deletePhotoFile(name: String?) {

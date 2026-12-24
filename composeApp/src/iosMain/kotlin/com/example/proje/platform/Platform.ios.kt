@@ -6,6 +6,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.darwin.Darwin
@@ -23,7 +25,6 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.convert
 import kotlinx.cinterop.usePinned
-import kotlinx.coroutines.runBlocking
 import platform.CoreImage.CIDetector
 import platform.CoreImage.CIDetectorAccuracy
 import platform.CoreImage.CIDetectorAccuracyHigh
@@ -72,7 +73,7 @@ actual class OtsHttpClient actual constructor() {
         }
     }
 
-    actual fun execute(
+    actual suspend fun execute(
         method: String,
         url: String,
         headers: Map<String, String>,
@@ -81,19 +82,17 @@ actual class OtsHttpClient actual constructor() {
     ): HttpResult {
         try {
             val upper = method.uppercase()
-            val response: HttpResponse = runBlocking {
-                client.request(url) {
-                    this.method = HttpMethod.parse(upper)
-                    for ((k, v) in headers) header(k, v)
-                    if (contentType != null && headers.keys.none { it.equals("Content-Type", ignoreCase = true) }) {
-                        header(HttpHeaders.ContentType, contentType)
-                    }
-                    if (body != null && upper != "GET" && upper != "HEAD") {
-                        setBody(body)
-                    }
+            val response: HttpResponse = client.request(url) {
+                this.method = HttpMethod.parse(upper)
+                for ((k, v) in headers) header(k, v)
+                if (contentType != null && headers.keys.none { it.equals("Content-Type", ignoreCase = true) }) {
+                    header(HttpHeaders.ContentType, contentType)
+                }
+                if (body != null && upper != "GET" && upper != "HEAD") {
+                    setBody(body)
                 }
             }
-            val bytes: ByteArray = runBlocking { response.body<ByteArray>() }
+            val bytes: ByteArray = response.body<ByteArray>()
             val headerMap = LinkedHashMap<String, String>()
             for ((k, values) in response.headers.entries()) {
                 headerMap[k] = values.joinToString(",")
@@ -110,6 +109,8 @@ actual class OtsHttpClient actual constructor() {
         }
     }
 }
+
+actual fun otsIoDispatcher(): CoroutineDispatcher = Dispatchers.Default
 
 actual fun platformDefaultDataRootPath(): String {
     val paths = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true)

@@ -465,8 +465,8 @@ internal fun GroupView(
             Spacer(Modifier.height(8.dp))
             GroupBullet("Eşleşme ödevleri gruptaki herkeste görünür; biri ekleyince, düzenleyince ya da silince diğerlerinde de güncellenir.")
             GroupBullet("\"Ödev Ekle\" ile eklediğin kişisel ödevler sadece sende kalır. Formda istersen \"Eşleşme ödevi\" türünü seçebilirsin.")
-            GroupBullet("\"Tamamlandı\" işareti ve fotoğraf herkeste ayrı kalır; fotoğraflar arkadaşlarına gönderilmez.")
-            GroupBullet("Fotoğraf yerine soru-cevapları ve notları da ortak ödeve ekleyebilirsin; bunlar paylaşılır.")
+            GroupBullet("\"Tamamlandı\" işareti herkeste ayrı kalır; fotoğraf da ortak ödeve eklenince grubunla paylaşılır.")
+            GroupBullet("Fotoğraf, soru-cevaplar ve notlar grup üyeleriyle paylaşılır; eklenen ya da kaldırılan fotoğraf diğerlerine de yansır.")
         }
     }
     Spacer(Modifier.height(16.dp))

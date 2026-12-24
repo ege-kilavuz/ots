@@ -142,7 +142,7 @@ fun mergeGroupItems(
     }
 
     // 4) Sunucudaki silme kayıtlarına karşı yerel öğeleri kontrol et.
-    val toDelete = sortedSetOf<String>()
+    val toDelete = mutableSetOf<String>()
     for (id in local.keys.toList()) {
         val t = tomb[id] ?: continue
         val localTime = ts(local[id]!!["updatedAt"])
