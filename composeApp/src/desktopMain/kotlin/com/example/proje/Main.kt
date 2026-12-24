@@ -11,7 +11,7 @@ import java.io.File
 
 fun main() {
     val home = System.getProperty("user.home") ?: "."
-    AppPaths.setRoot(File(home, "Documents${File.separator}ots_data"))
+    AppPaths.setRoot(File(home, "Documents${File.separator}ots_data").absolutePath)
     com.example.proje.data.AppSettings.instance.load()
 
     application {

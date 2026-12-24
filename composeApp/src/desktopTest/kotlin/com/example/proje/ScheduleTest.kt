@@ -1,5 +1,7 @@
 package com.example.proje
 
+import com.example.proje.util.*
+
 import com.example.proje.data.ScheduleStore
 import com.example.proje.model.LessonSlot
 import com.example.proje.model.kMaxLessonPeriod
@@ -19,8 +21,8 @@ import com.example.proje.util.stringOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.nio.file.Files
-import java.time.Instant
-import java.time.LocalDate
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -147,7 +149,7 @@ class ScheduleTest {
     @Test
     fun storePersistsLoadsAndValidatesSlots() {
         val dir = Files.createTempDirectory("ots-schedule-test").toFile()
-        AppPaths.setRoot(dir)
+        AppPaths.setRoot(dir.absolutePath)
         ScheduleStore.instance.resetForTests()
         ScheduleStore.instance.load()
         assertTrue(ScheduleStore.instance.isEmpty)
@@ -211,7 +213,7 @@ class ScheduleTest {
     @Test
     fun addManyAddsBlockPeriodsAtomicallyAndAllowsSameSubjectAtMultiplePeriods() {
         val dir = Files.createTempDirectory("ots-schedule-block").toFile()
-        AppPaths.setRoot(dir)
+        AppPaths.setRoot(dir.absolutePath)
         ScheduleStore.instance.resetForTests()
         ScheduleStore.instance.load()
 
@@ -223,7 +225,7 @@ class ScheduleTest {
         )
         assertNull(ScheduleStore.instance.addMany(block))
         assertEquals(listOf(1, 2, 3), ScheduleStore.instance.forDay(1).map { it.period })
-        assertTrue(ScheduleStore.instance.all.all { it.updatedAt > java.time.Instant.EPOCH })
+        assertTrue(ScheduleStore.instance.all.all { it.updatedAt > Instant.fromEpochMilliseconds(0) })
 
         // Aynı ders başka bir güne de eklenebilir.
         assertNull(ScheduleStore.instance.add(LessonSlot("p4", dayOfWeek = 3, period = 1, subject = "Matematik")))
@@ -290,7 +292,7 @@ class ScheduleTest {
     @Test
     fun scheduleStoreAppliesGroupSyncAndPersistsTombstones() {
         val dir = Files.createTempDirectory("ots-schedule-sync").toFile()
-        AppPaths.setRoot(dir)
+        AppPaths.setRoot(dir.absolutePath)
         ScheduleStore.instance.resetForTests()
         ScheduleStore.instance.load()
 

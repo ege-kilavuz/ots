@@ -172,6 +172,27 @@ Sürüm bilgileri şu iki dosyada tutulur ve iş akışı tarafından otomatik g
 - Fork PR'larında GitHub çalışma kaydında PR numarası boş geldiği için PR, baş commit SHA'sı (yedek olarak fork'taki kaynak dal adı) üzerinden açık PR'lar arasından bulunur.
 - Birleştirme `squash` yöntemiyle yapılır. `GITHUB_TOKEN` ile yapılan birleştirmenin `push` iş akışını tetiklememesi nedeniyle iş akışı, birleştirmeden hemen sonra `Derleme, Sürüm ve Yayın` iş akışını `workflow_dispatch` ile kendisi başlatır; böylece sürüm artırma ve APK yayını otomatik merge sonrasında da çalışır. `workflow_dispatch` ile bir PR numarası verilerek elle de tetiklenebilir.
 
+## iOS
+
+Uygulama Compose Multiplatform ile Android, masaüstü (Windows/macOS/Linux) ve iOS'ta
+aynı `commonMain` kod tabanından derlenir.
+
+```bash
+# iOS framework'lerini derle (macOS + Xcode gerekir)
+./gradlew :composeApp:linkDebugFrameworkIosSimulatorArm64
+./gradlew :composeApp:linkDebugFrameworkIosArm64
+
+# Xcode projesini üret ve aç (XcodeGen gerekir: brew install xcodegen)
+cd iosApp
+xcodegen generate
+open OTS.xcodeproj
+```
+
+`iosApp/` klasörü SwiftUI sarmalayıcıyı, `project.yml` XcodeGen tanımını ve izin
+metinlerini içerir. CI'daki `ios` işi macOS runner'da framework'leri ve simülatör
+derlemesini doğrular. iOS'ta APK güncellemesi yoktur; hesap/eşleşme senkronizasyonu
+ve tüm ödev özellikleri ortaktır.
+
 ## Geliştirme
 
 Gradle 8.14.3 için JDK 21 gerekir (`JAVA_HOME` JDK 21 klasörüne ayarlanmalı ya da `-Dorg.gradle.java.home=<jdk21-yolu>` verilmeli). Android SDK yolu `local.properties` dosyasında (`sdk.dir=...`) belirtilir.

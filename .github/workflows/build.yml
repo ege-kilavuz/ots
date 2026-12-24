@@ -64,7 +64,7 @@ jobs:
             if [ "$BUMPED" = "true" ]; then
               git config user.name "github-actions[bot]"
               git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-              git add composeApp/build.gradle.kts composeApp/src/jvmCommonMain/kotlin/com/example/proje/AppConstants.kt
+              git add composeApp/build.gradle.kts composeApp/src/commonMain/kotlin/com/example/proje/AppConstants.kt iosApp/project.yml
               git commit -m "Sürüm ${VERSION_NAME} (versionCode ${VERSION_CODE}) [skip ci]"
               git push origin "HEAD:${GITHUB_REF_NAME}"
             else
@@ -171,3 +171,39 @@ jobs:
               --title "$TITLE" \
               --notes "$NOTES"
           fi
+
+  ios:
+    name: iOS framework ve Xcode derlemesi
+    runs-on: macos-14
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@v4
+
+      - name: JDK 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Kotlin/Native önbelleği
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+
+      - name: iOS framework'lerini derle
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :composeApp:linkDebugFrameworkIosSimulatorArm64 :composeApp:linkDebugFrameworkIosArm64 --console=plain --stacktrace
+
+      - name: XcodeGen kur
+        run: command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+
+      - name: Xcode projesini üret ve simülatör derlemesi yap
+        run: |
+          cd iosApp
+          xcodegen generate
+          xcodebuild -project OTS.xcodeproj -scheme OTS -sdk iphonesimulator \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build

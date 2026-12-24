@@ -21,13 +21,23 @@ kotlin {
         }
     }
 
+    listOf(
+        iosX64(),
+        iosArm64(),
+        iosSimulatorArm64(),
+    ).forEach { iosTarget ->
+        iosTarget.binaries.framework {
+            baseName = "ComposeApp"
+            isStatic = true
+        }
+    }
+
     sourceSets {
-        // Android ve masaüstü aynı JVM kaynak kümesini paylaşır: tüm uygulama
-        // kodu (veri, servisler, arayüz) burada; yalnızca bildirim, fotoğraf
-        // seçici ve giriş noktaları platforma özel.
-        val commonMain by getting
-        val jvmCommonMain by creating {
-            dependsOn(commonMain)
+        // Tüm uygulama kodu (veri, servisler, arayüz) ortak `commonMain` içindedir.
+        // JVM'e özgü yardımcılar (OkHttp, SecureRandom) `jvmCommonMain` içinde
+        // Android ve masaüstü tarafından paylaşılır; bildirim, fotoğraf seçici ve
+        // giriş noktaları ise platforma özeldir (androidMain / desktopMain / iosMain).
+        val commonMain by getting {
             dependencies {
                 implementation(compose.runtime)
                 implementation(compose.foundation)
@@ -36,8 +46,18 @@ kotlin {
                 implementation(compose.ui)
                 implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.kotlinx.serialization.json)
+                implementation(libs.kotlinx.datetime)
+                // Dosya işlemleri (Android, masaüstü ve iOS'ta ortak).
+                implementation(libs.okio)
+                // QR kod üretme: saf Kotlin, tüm platformlarda ortak.
+                implementation(libs.qrcode.kotlin)
+            }
+        }
+        val jvmCommonMain by creating {
+            dependsOn(commonMain)
+            dependencies {
                 implementation(libs.okhttp)
-                // QR kod üretme/çözme (eşleşme daveti): Android ve masaüstünde ortak.
+                // Masaüstü/Android görselden QR çözme.
                 implementation(libs.zxing.core)
             }
         }
@@ -60,6 +80,15 @@ kotlin {
                 implementation(compose.desktop.currentOs)
                 implementation(libs.kotlinx.coroutines.swing)
             }
+        }
+        val iosMain = maybeCreate("iosMain")
+        iosMain.dependsOn(commonMain)
+        iosMain.dependencies {
+            implementation(libs.ktor.client.core)
+            implementation(libs.ktor.client.darwin)
+        }
+        listOf("iosX64Main", "iosArm64Main", "iosSimulatorArm64Main").forEach { name ->
+            maybeCreate(name).dependsOn(iosMain)
         }
         val desktopTest by getting {
             dependencies {

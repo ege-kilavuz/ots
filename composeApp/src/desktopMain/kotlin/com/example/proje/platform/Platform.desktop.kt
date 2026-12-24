@@ -23,7 +23,7 @@ import javax.swing.filechooser.FileNameExtensionFilter
 
 actual fun isAndroidPlatform(): Boolean = false
 
-actual fun installApkUpdate(file: File): String? =
+actual fun installApkUpdate(file: OtsFile): String? =
     "Masaüstü sürümünde APK doğrudan kurulamaz. Sürüm sayfasını açıp masaüstü paketini indirebilirsin."
 
 actual fun openExternalUrl(url: String): Boolean = try {
@@ -39,7 +39,7 @@ actual fun openExternalUrl(url: String): Boolean = try {
     false
 }
 
-actual fun loadImageBitmap(file: File): ImageBitmap? = try {
+actual fun loadImageBitmap(file: OtsFile): ImageBitmap? = try {
     org.jetbrains.skia.Image.makeFromEncoded(file.readBytes()).toComposeImageBitmap()
 } catch (_: Exception) {
     null

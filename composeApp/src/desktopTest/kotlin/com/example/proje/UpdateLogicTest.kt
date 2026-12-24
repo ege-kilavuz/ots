@@ -81,7 +81,7 @@ class UpdateLogicTest {
     @Test
     fun updateSourceIsStoredInUpdateJson() {
         val dir = Files.createTempDirectory("ots-update-test").toFile()
-        AppPaths.setRoot(dir)
+        AppPaths.setRoot(dir.absolutePath)
         val service = UpdateService.instance
         service.load()
         assertEquals(UpdateSource.UPSTREAM, service.selectedSource)
