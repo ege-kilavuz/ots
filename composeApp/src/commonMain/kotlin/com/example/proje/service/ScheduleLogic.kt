@@ -140,6 +140,141 @@ fun lessonDaysLabel(slots: List<LessonSlot>, subject: String): String {
 }
 
 /**
+ * [subject] dersinin [from] tarihinden sonraki **haftanın** (ertesi Pazartesi'den
+ * başlayarak) ilk ders günü. O hafta o ders yoksa null döner.
+ */
+fun firstLessonDateOfNextWeek(
+    slots: List<LessonSlot>,
+    subject: String,
+    from: LocalDate,
+): LocalDate? {
+    val key = lessonSubjectKey(subject)
+    if (key.isEmpty()) return null
+    val days = slots.filter { lessonSubjectKey(it.subject) == key }.map { it.dayOfWeek }.toSet()
+    if (days.isEmpty()) return null
+    val nextMonday = from.minusDays((from.dayOfWeek.value - 1).toLong()).plusDays(7)
+    for (offset in 0..6) {
+        val candidate = nextMonday.plusDays(offset.toLong())
+        if (candidate.dayOfWeek.value in days) return candidate
+    }
+    return null
+}
+
+/** Ödev formundaki teslim tarihi hızlı seçeneğinin türü. */
+enum class LessonDueSuggestionKind { TODAY, NEXT_LESSON, NEXT_WEEK }
+
+/**
+ * Ödev formunda "Teslim tarihi" altında gösterilen hızlı tarih seçeneği.
+ * [label] kullanıcıya gösterilecek kısa başlıktır ("Bugün", "Sonraki ders", "Haftaya").
+ */
+data class LessonDueSuggestion(
+    val kind: LessonDueSuggestionKind,
+    val label: String,
+    val date: LocalDate,
+)
+
+/**
+ * [subject] dersinin programdaki günlerine göre teslim tarihi için hızlı seçenekler.
+ *
+ * - Bugün o ders varsa "Bugün" (bugünün tarihi),
+ * - Bugünden **sonraki** ilk ders günü "Sonraki ders" (örn. Pazartesi ve Perşembe
+ *   Matematik varsa Pazartesi günü Perşembe'yi önerir),
+ * - Gelecek haftanın ilk ders günü "Haftaya".
+ *
+ * Aynı tarih iki seçeneğe düşerse (ör. Pazar günü sonraki ders zaten gelecek
+ * Pazartesi olur) tek seçenek "Sonraki ders (Haftaya)" olarak gösterilir.
+ * Ders programda yoksa boş liste döner.
+ */
+fun lessonDueSuggestions(
+    slots: List<LessonSlot>,
+    subject: String,
+    today: LocalDate,
+): List<LessonDueSuggestion> {
+    val key = lessonSubjectKey(subject)
+    if (key.isEmpty()) return emptyList()
+    val days = slots.filter { lessonSubjectKey(it.subject) == key }.map { it.dayOfWeek }.toSet()
+    if (days.isEmpty()) return emptyList()
+    val result = ArrayList<LessonDueSuggestion>()
+    if (today.dayOfWeek.value in days) {
+        result.add(LessonDueSuggestion(LessonDueSuggestionKind.TODAY, "Bugün", today))
+    }
+    val next = nextLessonDate(slots, subject, today, inclusive = false)
+    val nextWeek = firstLessonDateOfNextWeek(slots, subject, today)
+    if (next != null) {
+        val label = if (nextWeek != null && next == nextWeek) "Sonraki ders (Haftaya)" else "Sonraki ders"
+        result.add(LessonDueSuggestion(LessonDueSuggestionKind.NEXT_LESSON, label, next))
+    }
+    if (nextWeek != null && nextWeek != next) {
+        result.add(LessonDueSuggestion(LessonDueSuggestionKind.NEXT_WEEK, "Haftaya", nextWeek))
+    }
+    return result
+}
+
+/**
+ * Aynı gün içinde üst üste (ardışık saatlerde) gelen aynı ders kayıtlarını tek
+ * blokta birleştirir. Örn. 3., 4. ve 5. saat Matematik -> "3-5. ders" bloğu.
+ * Bloklar ders saatine göre sıralıdır.
+ */
+data class LessonBlock(
+    val subject: String,
+    val room: String,
+    val startPeriod: Int,
+    val endPeriod: Int,
+) {
+    /** Bloktaki ders saati sayısı. */
+    val periodCount: Int get() = endPeriod - startPeriod + 1
+
+    /** Blok birden fazla dersi kapsıyor mu (3-5 gibi). */
+    val isRange: Boolean get() = endPeriod > startPeriod
+
+    /** "3" ya da "3-5". */
+    val periodSpan: String get() = if (isRange) "$startPeriod-$endPeriod" else "$startPeriod"
+
+    /** "3. ders" ya da "3-5. ders". */
+    val periodLessonLabel: String get() = "$periodSpan. ders"
+
+    /** "3-5. Matematik" gibi kısa özet. */
+    val summaryLabel: String get() = "$periodSpan. $subject"
+}
+
+fun groupLessonSlots(slots: List<LessonSlot>): List<LessonBlock> {
+    if (slots.isEmpty()) return emptyList()
+    val sorted = slots.sortedWith(
+        compareBy<LessonSlot> { it.period }
+            .thenBy { lessonSubjectKey(it.subject) }
+            .thenBy { it.room },
+    )
+    val blocks = ArrayList<LessonBlock>()
+    var startPeriod = sorted.first().period
+    var endPeriod = startPeriod
+    var subject = sorted.first().subject.trim()
+    var room = sorted.first().room.trim()
+    var lastKey = lessonSubjectKey(subject)
+
+    fun flush() {
+        blocks.add(LessonBlock(subject = subject, room = room, startPeriod = startPeriod, endPeriod = endPeriod))
+    }
+
+    for (i in 1 until sorted.size) {
+        val slot = sorted[i]
+        val key = lessonSubjectKey(slot.subject)
+        val slotRoom = slot.room.trim()
+        if (key == lastKey && slotRoom.equals(room, ignoreCase = true) && slot.period == endPeriod + 1) {
+            endPeriod = slot.period
+        } else {
+            flush()
+            startPeriod = slot.period
+            endPeriod = slot.period
+            subject = slot.subject.trim()
+            room = slotRoom
+            lastKey = key
+        }
+    }
+    flush()
+    return blocks
+}
+
+/**
  * Hızlı eklemede metinde açık tarih yoksa teslim tarihini ders programına göre belirler:
  * ders programda varsa bugünden sonraki ilk ders günü, yoksa [QuickAddResult.dueDate] (bugün).
  */

@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import com.example.proje.data.HomeworkStore
 import com.example.proje.data.ScheduleStore
 import com.example.proje.model.Homework
+import com.example.proje.service.groupLessonSlots
 import com.example.proje.util.dateKey
 import com.example.proje.util.daysFromToday
 import com.example.proje.util.formatLongDate
@@ -193,6 +194,7 @@ fun CalendarPage(
             }
             val selectedLessons = schedule.forDay(selectedDay.dayOfWeek.value)
             if (selectedLessons.isNotEmpty()) {
+                val selectedLessonBlocks = groupLessonSlots(selectedLessons)
                 Spacer(Modifier.height(10.dp))
                 OtsCard(padding = PaddingValues(12.dp)) {
                     Column {
@@ -214,7 +216,11 @@ fun CalendarPage(
                             )
                             Spacer(Modifier.weight(1f))
                             Text(
-                                "${selectedLessons.size} ders",
+                                if (selectedLessonBlocks.size == selectedLessons.size) {
+                                    "${selectedLessons.size} ders"
+                                } else {
+                                    "${selectedLessonBlocks.size} ders • ${selectedLessons.size} saat"
+                                },
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontSize = 12.sp,
                                     color = scheme.onSurfaceVariant,

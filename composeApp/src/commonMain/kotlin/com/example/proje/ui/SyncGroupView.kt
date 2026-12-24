@@ -392,7 +392,7 @@ internal fun GroupView(
                     )
                     Text(
                         if (schedule.all.isEmpty()) "Henüz ders eklenmedi"
-                        else "${schedule.all.size} ders kayıtlı • gruptakilerle eşitlenir",
+                        else "${schedule.all.size} ders saati kayıtlı • gruptakilerle eşitlenir",
                         style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, color = scheme.onSurfaceVariant),
                     )
                 }

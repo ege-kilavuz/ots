@@ -58,6 +58,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -72,6 +74,7 @@ import com.example.proje.model.kMaxLessonPeriod
 import com.example.proje.model.newId
 import com.example.proje.service.SyncService
 import com.example.proje.service.foldTurkish
+import com.example.proje.service.groupLessonSlots
 import com.example.proje.util.kDayNames
 import com.example.proje.util.today
 import kotlinx.datetime.LocalDate
@@ -566,15 +569,16 @@ private fun LessonSlotDialog(
     )
 }
 
-/** Ana ekranlarda kullanılacak kısa özet: "12 ders • Bugün: Matematik, Fizik". */
+/** Ana ekranlarda kullanılacak kısa özet: "12 ders saati kayıtlı • Bugün: 3-5. Matematik, Fizik". */
 @Composable
 fun scheduleSummaryLine(schedule: ScheduleStore, today: LocalDate): String {
     schedule.version
     val all = schedule.all
     if (all.isEmpty()) return "Henüz ders eklenmedi"
-    val todayLessons = schedule.forDay(today.dayOfWeek.value).map { it.subject }
-    val lessonText = "${all.size} ders kayıtlı"
-    return if (todayLessons.isEmpty()) "$lessonText • Bugün ders yok" else "$lessonText • Bugün: ${todayLessons.joinToString(", ")}"
+    val todayBlocks = groupLessonSlots(schedule.forDay(today.dayOfWeek.value))
+    val lessonText = "${all.size} ders saati kayıtlı"
+    return if (todayBlocks.isEmpty()) "$lessonText • Bugün ders yok"
+    else "$lessonText • Bugün: ${todayBlocks.joinToString(", ") { it.summaryLabel }}"
 }
 
 /** İstatistik ve Ayarlar ekranındaki ders programı kartı. */
@@ -633,42 +637,85 @@ internal fun ScheduleSettingsCard(schedule: ScheduleStore, onOpen: () -> Unit) {
     }
 }
 
-/** Bir günün derslerini kartlarda göstermek için küçük etiket listesi (takvimde kullanılır). */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Bir günün derslerini ana ekranlarda gösterir. Üst üste (ardışık saatlerde) gelen
+ * aynı ders tek blokta "3-5. ders" olarak birleştirilir; bloklar ders saatine göre
+ * alt alta listelenir. Ekran okuyucular için her satır tek bir açıklama olarak okunur.
+ */
 @Composable
 internal fun LessonChipsRow(slots: List<LessonSlot>, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    FlowRow(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    val blocks = remember(slots) { groupLessonSlots(slots) }
+    Column(
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        for (slot in slots) {
-            val accent = subjectColor(slot.subject)
+        for (block in blocks) {
+            val accent = subjectColor(block.subject)
+            val subtitle = buildString {
+                if (block.isRange) {
+                    append("${block.periodCount} saat")
+                }
+                if (block.room.isNotBlank()) {
+                    if (isNotEmpty()) append(" • ")
+                    append(block.room)
+                }
+            }
+            val spoken = buildString {
+                append(block.periodLessonLabel)
+                append(", ")
+                append(block.subject)
+                if (block.isRange) append(", ${block.periodCount} saat")
+                if (block.room.isNotBlank()) {
+                    append(", derslik ")
+                    append(block.room)
+                }
+            }
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(accent.copy(alpha = 0.14f))
-                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(accent.copy(alpha = 0.12f))
+                    .semantics(mergeDescendants = true) { contentDescription = spoken }
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    "${slot.period}.",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.W800,
-                        color = accent,
-                    ),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    slot.subject,
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.W600,
-                        color = scheme.onSurface,
-                    ),
-                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(accent.copy(alpha = 0.18f))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        block.periodLessonLabel,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.W800,
+                            color = accent,
+                        ),
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        block.subject,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.W600,
+                            color = scheme.onSurface,
+                        ),
+                    )
+                    if (subtitle.isNotEmpty()) {
+                        Text(
+                            subtitle,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 11.5.sp,
+                                color = scheme.onSurfaceVariant,
+                            ),
+                        )
+                    }
+                }
             }
         }
     }
