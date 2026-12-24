@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronLeft
@@ -60,11 +61,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.proje.data.HomeworkStore
+import com.example.proje.data.ScheduleStore
 import com.example.proje.model.Homework
 import com.example.proje.util.dateKey
 import com.example.proje.util.daysFromToday
 import com.example.proje.util.formatLongDate
 import com.example.proje.util.formatMonthYear
+import com.example.proje.util.kDayNames
 import com.example.proje.util.kShortDayNames
 import com.example.proje.util.today
 import java.time.LocalDate
@@ -80,6 +83,8 @@ fun CalendarPage(
 ) {
     // Depo sürümüne abone ol.
     store.version
+    val schedule = ScheduleStore.instance
+    schedule.version
     val scheme = MaterialTheme.colorScheme
     val now = remember { today() }
     var displayedMonth by remember { mutableStateOf(now.withDayOfMonth(1)) }
@@ -184,6 +189,41 @@ fun CalendarPage(
                 LegendDot(todayColor(scheme), "Bugün")
                 LegendDot(scheme.primary, "Yaklaşan")
                 LegendDot(doneColor(scheme), "Tamamlanan")
+            }
+            val selectedLessons = schedule.forDay(selectedDay.dayOfWeek.value)
+            if (selectedLessons.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                OtsCard(padding = PaddingValues(12.dp)) {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Outlined.Schedule,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = scheme.primary,
+                            )
+                            Spacer(Modifier.size(6.dp))
+                            Text(
+                                "${kDayNames.getOrElse(selectedDay.dayOfWeek.value - 1) { "" }} dersleri",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.W700,
+                                    color = scheme.onSurface,
+                                ),
+                            )
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                "${selectedLessons.size} ders",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 12.sp,
+                                    color = scheme.onSurfaceVariant,
+                                ),
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        LessonChipsRow(selectedLessons)
+                    }
+                }
             }
             Spacer(Modifier.height(16.dp))
             Row(

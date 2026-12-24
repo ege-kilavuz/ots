@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import com.example.proje.data.AccentPalette
 import com.example.proje.data.AppSettings
 import com.example.proje.data.HomeworkStore
+import com.example.proje.data.ScheduleStore
 import com.example.proje.data.ThemeMode
 import com.example.proje.platform.rememberTextExportLauncher
 import com.example.proje.platform.rememberTextImportLauncher
@@ -95,6 +96,7 @@ fun StatsPage(onBack: () -> Unit) {
     val plan = remember(store.version, base) { buildStudyPlan(store.all, base) }
     var message by remember { mutableStateOf<String?>(null) }
     var showSummaryTimePicker by remember { mutableStateOf(false) }
+    var showScheduleEditor by remember { mutableStateOf(false) }
 
     val exportBackup = rememberTextExportLauncher { ok, _ ->
         message = if (ok) "JSON yedeği kaydedildi." else "Kaydetme iptal edildi."
@@ -355,6 +357,11 @@ fun StatsPage(onBack: () -> Unit) {
                 StudyPlanSection(plan, base)
 
                 Spacer(Modifier.height(20.dp))
+                SectionTitle(Icons.Outlined.CalendarMonth, "Ders Programı")
+                Spacer(Modifier.height(10.dp))
+                ScheduleSettingsCard(ScheduleStore.instance, onOpen = { showScheduleEditor = true })
+
+                Spacer(Modifier.height(20.dp))
                 SectionTitle(Icons.Outlined.DarkMode, "Görünüm")
                 Spacer(Modifier.height(10.dp))
                 OtsCard(padding = PaddingValues(14.dp)) {
@@ -591,6 +598,10 @@ fun StatsPage(onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+    if (showScheduleEditor) {
+        ScheduleEditorDialog(onDismiss = { showScheduleEditor = false })
     }
 }
 

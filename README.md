@@ -11,6 +11,7 @@ Android telefon ve Windows bilgisayarda aynı kod tabanıyla çalışır.
 - **Ödev listesi:** Gecikmiş, Bugün, Önümüzdeki 7 Gün, Daha Sonra ve Tamamlananlar bölümleri; Tümü / Bugün / Gecikmiş / Bu hafta / Yüksek öncelik hızlı filtre çipleri ve Türkçe harf duyarlı olmayan arama. Gecikmiş veya bugün teslim edilecek ödevler karttan tek dokunuşla "Bugüne al" ya da "Yarına ertele" ile taşınabilir (hatırlatıcılar otomatik yeniden planlanır). Ödev tamamlanınca kısa bir tebrik mesajı ve konfeti gösterilir; "Canlı efektler" kapalıysa animasyon atlanır.
 - **Hatırlatıcılar:** Her ödev için teslim tarihinden önce istediğin gün ve saatte yerel bildirim planlanır (varsayılan: 1 gün önce 19:00 ve teslim günü 09:00). Gecikmiş ödevler ve tamamlananlar için bildirim planlanmaz.
 - **Eşleşme (ortak ödev):** Arkadaşınla 6 karakterlik bir kodla aynı gruba katılırsın (grup oluşturmak ya da katılmak için hesap açıp giriş yapmak gerekir). Grup ekranında kodun **QR kodu** da gösterilir; arkadaşın Android'de kamerayla okutarak ya da masaüstünde QR içeren bir resmi seçerek tek dokunuşla katılabilir. "Eşleşme Ödevi Ekle" ile eklenen ödev gruptaki herkesin takvimine ve listesine düşer; yapılan düzenleme ve silmeler de eşitlenir. "Ödev Ekle" ile eklenenler sadece kendi cihazında kalır.
+- **Haftalık ders programı:** İstatistik ve Ayarlar ekranından ya da ödev formundaki "Ders programı" düğmesinden haftalık ders programı girilir (gün, ders saati 1–12, ders adı, isteğe bağlı derslik). Aynı gün ve saatte ikinci bir derse izin verilmez. Ödev eklerken ders adı seçildiğinde **teslim tarihi otomatik olarak o dersin bir sonraki gününe** ayarlanır (bugünden sonraki ilk ders günü; takvimden ileri bir gün seçilerek açıldıysa o gün ya da sonraki ders günü). Hızlı eklemede metinde açık tarih yoksa yine ders programındaki sonraki ders günü kullanılır. Program takvimde seçili günün altında da görünür.
 - **Gruba özel dersler:** Maarif Modeli ders listesinde olmayan bir dersi, eşleşme grubunun ders listesine ekleyebilirsin. Eklenen ders gruptaki herkesin "Ödev Ekle" formunda öneri olarak görünür.
 - **Uygulama içi güncelleme:** Üst çubuktaki güncelleme simgesiyle açılan ekrandan GitHub'da yayınlanan yeni sürümler denetlenir. Güncelleme kaynağı olarak ana depo (`mustafacetinkol7070/ots`) ya da fork (`ege-kilavuz/ots`) seçilebilir; seçim cihazda `update.json` içinde saklanır. Android'de yeni APK indirilip kurulum ekranı açılır; masaüstünde sürüm sayfası açılır.
 - **Hesap ve bulut yedekleme:** Eşleşme sekmesinden e-posta ve şifreyle hesap oluşturulur ya da giriş yapılır. Kişisel ödevler, silme kayıtları ve eşleşme grubu bilgisi hesaba bağlı olarak Firestore'da yedeklenir; telefon ile bilgisayarda aynı hesapla giriş yapınca ödevler ve eşleşme geri gelir, uygulama silinip yeniden kurulsa da veriler kaybolmaz. Fotoğraflar cihazda kalır.
@@ -156,6 +157,15 @@ Sürüm bilgileri şu iki dosyada tutulur ve iş akışı tarafından otomatik g
 - Tüm debug/CI APK'ları `signing/ots-ci-update.jks` içindeki sabit güncelleme anahtarıyla imzalanır; böylece yeni sürüm eskisinin üzerine doğrudan kurulabilir. Bu anahtar yalnızca herkese açık debug güncellemeleri içindir, mağaza sürümü için kullanılmamalıdır.
 - Sabit imzalı ilk sürümden önce farklı bir debug anahtarıyla kurulmuş bir APK varsa Android "Uygulama yüklenmedi" der; uygulamayı bir kez kaldırıp yeni APK'yı kurmak gerekir. Sonraki güncellemeler doğrudan yüklenir. Uygulama içi güncelleme ekranı imza uyuşmazlığını önceden denetleyip açıklayıcı bir mesaj gösterir.
 
+### PR'ların otomatik birleştirilmesi
+
+`.github/workflows/auto-merge.yml` iş akışı, `ege-kilavuz` hesabının `ege-kilavuz/ots` fork'undan `main` dalına açtığı PR'ları insan onayı beklemeden otomatik birleştirir:
+
+- `Derleme, Sürüm ve Yayın` iş akışı bir PR için **başarıyla** tamamlandığında tetiklenir (`workflow_run`).
+- Yalnızca şu koşulları sağlayan PR'lar birleştirilir: yazar `ege-kilavuz`, kaynak depo `ege-kilavuz/ots`, hedef dal `main`, PR açık ve taslak değil, çakışma yok ve tüm kontroller başarılı (ya da atlanmış).
+- Kontrol başarısızsa, PR başka biri tarafından açıldıysa ya da başka bir depodan geldiyse iş akışı hiçbir şey yapmaz; bu PR'lar eskisi gibi insan incelemesi bekler.
+- Birleştirme `squash` yöntemiyle yapılır ve kaynak dal silinir. `workflow_dispatch` ile bir PR numarası verilerek elle de tetiklenebilir.
+
 ## Geliştirme
 
 Gradle 8.14.3 için JDK 21 gerekir (`JAVA_HOME` JDK 21 klasörüne ayarlanmalı ya da `-Dorg.gradle.java.home=<jdk21-yolu>` verilmeli). Android SDK yolu `local.properties` dosyasında (`sdk.dir=...`) belirtilir.
@@ -171,7 +181,7 @@ Gradle 8.14.3 için JDK 21 gerekir (`JAVA_HOME` JDK 21 klasörüne ayarlanmalı 
 
 ## Veri saklama
 
-Ödevler ve fotoğraflar cihazın belge klasörü altında `ots_data/` içinde tutulur (Android: uygulamanın kendi veri klasörü, Windows: `Belgeler\ots_data`). Eşleşme ayarları aynı klasördeki `sync.json`, güncelleme kaynağı `update.json`, indirilen güncellemeler `updates/` klasöründe saklanır.
+Ödevler ve fotoğraflar cihazın belge klasörü altında `ots_data/` içinde tutulur (Android: uygulamanın kendi veri klasörü, Windows: `Belgeler\ots_data`). Eşleşme ayarları aynı klasördeki `sync.json`, güncelleme kaynağı `update.json`, indirilen güncellemeler `updates/` klasöründe, haftalık ders programı `schedule.json` dosyasında saklanır.
 
 ## Lisans
 
