@@ -52,8 +52,8 @@ class GroupSubjectsTest {
     @Test
     fun addingGroupSubjectRequiresMembership() {
         val dir = Files.createTempDirectory("ots-group-subjects-test").toFile()
-        AppPaths.setRoot(dir)
-        AppPaths.syncFile.writeText("{}", Charsets.UTF_8)
+        AppPaths.setRoot(dir.absolutePath)
+        AppPaths.syncFile.writeText("{}")
         SyncService.instance.load()
 
         assertFalse(SyncService.instance.inGroup)

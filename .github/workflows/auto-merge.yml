@@ -18,7 +18,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  actions: read
+  actions: write
 
 jobs:
   auto-merge:
@@ -104,12 +104,21 @@ jobs:
           # Insan incelemesi gerekmeyen kapsamda; mumkunse onay kaydi da birakilir
           # (depo ayarlarinda Actions'in PR onaylamasina izin verilmiyorsa sessizce gecilir).
           gh pr review "$PR" --repo "$REPO" --approve \
-            --body "Kontroller (testler + Android debug derlemesi) basarili oldu; otomatik birlestirme kapsaminda (ege-kilavuz) onaylandi." >/dev/null 2>&1 || true
+            --body "Kontroller (testler + Android APK derlemeleri) basarili oldu; otomatik birlestirme kapsaminda (ege-kilavuz) onaylandi." >/dev/null 2>&1 || true
 
-          if gh pr merge "$PR" --repo "$REPO" --squash --auto; then
-            echo "PR #$PR otomatik birlestirme kuyruguna alindi (auto-merge)."
-          else
-            # Depoda auto-merge kapaliysa kontroller gectigi icin dogrudan birlestir.
-            gh pr merge "$PR" --repo "$REPO" --squash
+          if gh pr merge "$PR" --repo "$REPO" --squash; then
             echo "PR #$PR birlestirildi."
+          else
+            # Dogrudan birlestirme basarisizsa auto-merge kuyrugunu dene.
+            gh pr merge "$PR" --repo "$REPO" --squash --auto
+            echo "PR #$PR otomatik birlestirme kuyruguna alindi (auto-merge)."
+          fi
+
+          # GITHUB_TOKEN ile yapilan birlestirme/push'larin tetikledigi push is
+          # akislari calismaz; surum artirma ve APK yayini icin derleme is
+          # akisini acikca baslat (workflow_dispatch bu kisitlamanin disindadir).
+          if gh workflow run build.yml --repo "$REPO" --ref main; then
+            echo "Derleme, surum ve yayin is akisi main icin baslatildi."
+          else
+            echo "UYARI: Derleme is akisi baslatilamadi; elle tetiklenmesi gerekebilir."
           fi

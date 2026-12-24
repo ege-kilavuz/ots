@@ -1,5 +1,7 @@
 package com.example.proje
 
+import com.example.proje.util.*
+
 import com.example.proje.data.AccentPalette
 import com.example.proje.model.Homework
 import com.example.proje.model.HomeworkComment
@@ -17,8 +19,8 @@ import com.example.proje.util.buildWeeklyListText
 import com.example.proje.util.buildWeeklyPrintableHtml
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.time.Instant
-import java.time.LocalDate
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -156,8 +158,8 @@ class FeaturesTest {
     @Test
     fun statsComputeCountsAndStreak() {
         val items = listOf(
-            Homework("1", "Bugün done", "Matematik", base, isDone = true, completedAt = base.atTime(10, 0).atZone(java.time.ZoneId.systemDefault()).toInstant()),
-            Homework("2", "Dün done", "Fizik", base.minusDays(1), isDone = true, completedAt = base.minusDays(1).atTime(10, 0).atZone(java.time.ZoneId.systemDefault()).toInstant()),
+            Homework("1", "Bugün done", "Matematik", base, isDone = true, completedAt = base.atTime(10, 0).atZone(kotlinx.datetime.TimeZone.currentSystemDefault())),
+            Homework("2", "Dün done", "Fizik", base.minusDays(1), isDone = true, completedAt = base.minusDays(1).atTime(10, 0).atZone(kotlinx.datetime.TimeZone.currentSystemDefault())),
             Homework("3", "Bugün pending", "Matematik", base, priority = Priority.HIGH),
             Homework("4", "Overdue", "Kimya", base.minusDays(2)),
             Homework("5", "Yakında", "Fizik", base.plusDays(3), subtasks = listOf(Subtask("s", "adım"))),
@@ -256,10 +258,10 @@ class FeaturesTest {
 
     @Test
     fun statsInsightsPickTopSubjectBestDayAndOverdueReminder() {
-        val zone = java.time.ZoneId.systemDefault()
+        val zone = kotlinx.datetime.TimeZone.currentSystemDefault()
         val items = listOf(
-            Homework("1", "Bugün done", "Matematik", base, isDone = true, completedAt = base.atTime(10, 0).atZone(zone).toInstant()),
-            Homework("2", "Dün done", "Fizik", base.minusDays(1), isDone = true, completedAt = base.minusDays(1).atTime(10, 0).atZone(zone).toInstant()),
+            Homework("1", "Bugün done", "Matematik", base, isDone = true, completedAt = base.atTime(10, 0).atZone(zone)),
+            Homework("2", "Dün done", "Fizik", base.minusDays(1), isDone = true, completedAt = base.minusDays(1).atTime(10, 0).atZone(zone)),
             Homework("3", "Bugün pending", "Matematik", base, priority = Priority.HIGH),
             Homework("4", "Gecikmiş", "Kimya", base.minusDays(2)),
         )
@@ -277,10 +279,10 @@ class FeaturesTest {
     fun statsInsightsCelebrateDailyTempoAndReturnEmptyWithoutData() {
         assertTrue(buildStatsInsights(computeStats(emptyList(), base), base).isEmpty())
 
-        val zone = java.time.ZoneId.systemDefault()
+        val zone = kotlinx.datetime.TimeZone.currentSystemDefault()
         val items = listOf(
-            Homework("1", "Bugün done", "Matematik", base, isDone = true, completedAt = base.atTime(10, 0).atZone(zone).toInstant()),
-            Homework("2", "Dün done", "Matematik", base.minusDays(1), isDone = true, completedAt = base.minusDays(1).atTime(10, 0).atZone(zone).toInstant()),
+            Homework("1", "Bugün done", "Matematik", base, isDone = true, completedAt = base.atTime(10, 0).atZone(zone)),
+            Homework("2", "Dün done", "Matematik", base.minusDays(1), isDone = true, completedAt = base.minusDays(1).atTime(10, 0).atZone(zone)),
         )
         val insights = buildStatsInsights(computeStats(items, base), base)
         val tempo = insights.firstOrNull { it.title == "Bugünkü tempo" }

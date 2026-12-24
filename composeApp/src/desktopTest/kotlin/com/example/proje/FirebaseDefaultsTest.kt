@@ -14,7 +14,7 @@ class FirebaseDefaultsTest {
         assertEquals(kFirebaseProjectId.isNotBlank() && kFirebaseApiKey.isNotBlank(), kHasBuiltInFirebase)
 
         val dir = Files.createTempDirectory("ots-firebase-test").toFile()
-        AppPaths.setRoot(dir)
+        AppPaths.setRoot(dir.absolutePath)
         SyncService.instance.load()
 
         assertEquals(kHasBuiltInFirebase, SyncService.instance.isConfigured)
@@ -31,8 +31,8 @@ class FirebaseDefaultsTest {
     @Test
     fun blankSavedConfigFallsBackToBuiltIn() {
         val dir = Files.createTempDirectory("ots-firebase-test").toFile()
-        AppPaths.setRoot(dir)
-        AppPaths.syncFile.writeText("{\"projectId\":\"\",\"apiKey\":\"\"}", Charsets.UTF_8)
+        AppPaths.setRoot(dir.absolutePath)
+        AppPaths.syncFile.writeText("{\"projectId\":\"\",\"apiKey\":\"\"}")
 
         SyncService.instance.load()
 
@@ -44,7 +44,7 @@ class FirebaseDefaultsTest {
     @Test
     fun resetConfigRestoresBuiltInConfig() {
         val dir = Files.createTempDirectory("ots-firebase-test").toFile()
-        AppPaths.setRoot(dir)
+        AppPaths.setRoot(dir.absolutePath)
         SyncService.instance.load()
         SyncService.instance.configure("gecici-proje", "gecici-anahtar")
         SyncService.instance.resetConfig()
@@ -62,11 +62,10 @@ class FirebaseDefaultsTest {
     fun savedConfigFromOldProjectIsIgnoredWhenBuiltInExists() {
         if (!kHasBuiltInFirebase) return
         val dir = Files.createTempDirectory("ots-firebase-test").toFile()
-        AppPaths.setRoot(dir)
+        AppPaths.setRoot(dir.absolutePath)
         AppPaths.syncFile.writeText(
             "{\"projectId\":\"eski-proje\",\"apiKey\":\"eski-anahtar\",\"uid\":\"eski-uid\"," +
                 "\"groupCode\":\"ABC234\",\"displayName\":\"Ege\"}",
-            Charsets.UTF_8,
         )
 
         SyncService.instance.load()
@@ -76,7 +75,7 @@ class FirebaseDefaultsTest {
         assertEquals("Ege", SyncService.instance.displayNameValue)
         assertFalse(SyncService.instance.inGroup)
         // Temizlenmiş hâli dosyaya da yazılır.
-        val saved = AppPaths.syncFile.readText(Charsets.UTF_8)
+        val saved = AppPaths.syncFile.readText()
         assertTrue(saved.contains(kFirebaseProjectId))
         assertFalse(saved.contains("eski-proje"))
     }

@@ -1,5 +1,7 @@
 package com.example.proje
 
+import com.example.proje.util.*
+
 import com.example.proje.model.Homework
 import com.example.proje.model.QuestionItem
 import com.example.proje.model.Reminder
@@ -8,8 +10,8 @@ import com.example.proje.util.parseDateKey
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import java.time.Instant
-import java.time.LocalDate
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

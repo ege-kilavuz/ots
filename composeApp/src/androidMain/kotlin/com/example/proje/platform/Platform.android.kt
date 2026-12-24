@@ -53,9 +53,10 @@ import kotlin.coroutines.resume
 
 actual fun isAndroidPlatform(): Boolean = true
 
-actual fun installApkUpdate(file: File): String? {
+actual fun installApkUpdate(file: OtsFile): String? {
     return try {
         val ctx = PlatformContext.app
+        val apkFile = File(file.path)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.packageManager.canRequestPackageInstalls()) {
             val settings = Intent(
                 Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
@@ -64,17 +65,17 @@ actual fun installApkUpdate(file: File): String? {
             ctx.startActivity(settings)
             return "Bilinmeyen kaynaklardan yükleme iznini açıp Kurulumu başlat'a tekrar dokun."
         }
-        if (!file.exists()) return "İndirilen güncelleme dosyası bulunamadı."
+        if (!apkFile.exists()) return "İndirilen güncelleme dosyası bulunamadı."
         val pm = ctx.packageManager
-        if (apkPackageName(pm, file) != ctx.packageName) {
+        if (apkPackageName(pm, apkFile) != ctx.packageName) {
             return "İndirilen dosya bu uygulamaya ait geçerli bir APK değil."
         }
         val installedSigners = apkSignerDigests(pm, file = null, packageName = ctx.packageName)
-        val incomingSigners = apkSignerDigests(pm, file = file, packageName = ctx.packageName)
+        val incomingSigners = apkSignerDigests(pm, file = apkFile, packageName = ctx.packageName)
         if (installedSigners.isNotEmpty() && incomingSigners.isNotEmpty() && installedSigners != incomingSigners) {
             return "Yüklü uygulama farklı bir imzayla kurulduğu için bu güncelleme doğrudan yüklenemedi. Uygulamayı bir kez kaldırıp güncellemeyi yeniden kurman gerekiyor; sonraki güncellemeler doğrudan yüklenecek."
         }
-        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", apkFile)
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -138,8 +139,8 @@ actual fun openExternalUrl(url: String): Boolean = try {
     false
 }
 
-actual fun loadImageBitmap(file: File): ImageBitmap? = try {
-    BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
+actual fun loadImageBitmap(file: OtsFile): ImageBitmap? = try {
+    BitmapFactory.decodeFile(file.path)?.asImageBitmap()
 } catch (_: Exception) {
     null
 }

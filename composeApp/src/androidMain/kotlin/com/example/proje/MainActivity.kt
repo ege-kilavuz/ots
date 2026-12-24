@@ -17,7 +17,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         PlatformContext.init(applicationContext)
-        AppPaths.setRoot(File(filesDir, "ots_data"))
+        AppPaths.setRoot(File(filesDir, "ots_data").absolutePath)
         com.example.proje.data.AppSettings.instance.load()
 
         if (Build.VERSION.SDK_INT >= 33 &&
