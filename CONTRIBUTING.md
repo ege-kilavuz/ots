@@ -4,11 +4,15 @@
 hataları nasıl bildireceğini, değişiklikleri nasıl geliştirilip test edeceğini
 ve pull request (PR) akışını anlatır.
 
-Bu proje [Davranış Kuralları](CODE_OF_CONDUCT.md) ve [telif hakkı lisansı](LICENSE)
-altındadır. Katkı vererek bu iki belgeyi kabul etmiş sayılırsın ve gönderdiğin
-katkıların (kod, belge, tasarım) bu projenin Hak Sahipleri Mustafa Çetinkol ve
-Ege Kılavuz'a ait olmasını kabul edersin. Lisans hakkındaki sorularını PR
-yorumu üzerinden sorabilirsin.
+Bu proje [Davranış Kuralları](CODE_OF_CONDUCT.md) ve [katkı amaçlı kaynak kodu
+lisansı](LICENSE) altındadır. Lisans gereği kaynak kodu yalnızca Hak Sahipleri
+Mustafa Çetinkol ve Ege Kılavuz'a katkı vermek (pull request hazırlamak) veya
+inceleme yapmak amacıyla indirilebilir, özel ortamda depolanabilir ve
+değiştirilebilir. Yazılımın tamamı veya değiştirilmiş bir kopyası **yayımlanamaz
+ve dağıtılamaz**; değişiklikler yalnızca PR olarak gönderilebilir. Katkı vererek
+bu belgeyi kabul etmiş ve gönderdiğin katkıların (kod, belge, tasarım) bu
+projenin Hak Sahipleri Mustafa Çetinkol ve Ege Kılavuz'a ait olmasını kabul
+etmiş sayılırsın. Lisans hakkındaki sorularını PR yorumu üzerinden sorabilirsin.
 
 ## İletişim ve bildirim
 

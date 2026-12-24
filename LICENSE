@@ -1,4 +1,5 @@
 ÖTS – Ödev Takip Sistemi
+KATKI AMAÇLI KAYNAK KODU LİSANSI / SOURCE-AVAILABLE CONTRIBUTION LICENSE
 TÜM HAKLARI SAKLIDIR / ALL RIGHTS RESERVED
 
 Copyright (c) 2026 Mustafa Çetinkol ve Ege Kılavuz (birlikte "Hak Sahipleri")
@@ -10,34 +11,65 @@ TÜRKÇE
 Bu yazılım, kaynak kodu, nesne kodu, belgeleri, görselleri, tasarımları ve
 bunlarla ilgili tüm fikri mülkiyet hakları ("Yazılım") Mustafa Çetinkol ve
 Ege Kılavuz'a aittir ve telif hakkı kanunları ile uluslararası anlaşmalarla
-korunmaktadır.
+korunmaktadır. Yazılım açık kaynak değildir; aşağıda açıkça verilen sınırlı
+izin dışında tüm haklar Hak Sahiplerinde saklıdır.
 
-Hak Sahipleri'nin her ikisinin de önceden ve yazılı izni olmadan Yazılım'ın
-tamamı veya herhangi bir bölümü üzerinde aşağıdaki işlemler YAPILAMAZ:
+1. SINIRLI İZİN (KATKI VE İNCELEME)
+   Hak Sahipleri, yalnızca Hak Sahiplerinin yönetimi ve gözetimi altında
+   Yazılım'ın geliştirilmesine katkıda bulunmak amacıyla, herhangi bir kişiye
+   aşağıdaki sınırlı, münhasır olmayan, devredilemez ve geri alınabilir izni
+   verir:
+   a) Yazılım'ın kaynak kodunun bir kopyasını indirmek ve özel bir ortamda
+      depolamak,
+   b) Yazılım'ı yalnızca resmi depoya katkı (pull request / PR) hazırlamak
+      veya Hak Sahiplerinin isteği üzerine inceleme (code review) yapmak
+      amacıyla değiştirmek, derlemek ve test etmek,
+   c) Hazırlanan değişiklikleri yalnızca PR yoluyla resmi depoya göndermek
+      veya inceleme yorumu olarak paylaşmak.
 
-1. Kullanılamaz, çalıştırılamaz, kopyalanamaz, çoğaltılamaz, indirilemez,
-   depolanamaz veya herhangi bir ortamda tutulamaz.
-2. Değiştirilemez, uyarlanamaz, tercüme edilemez, derlenemez, tersine
-   mühendislik yapılamaz, kaynak koduna dönüştürülemez veya türev eser
-   oluşturulamaz.
-3. Dağıtılamaz, yayınlanamaz, paylaşılamaz, satılamaz, kiralanamaz,
-   alt lisanslanamaz, devredilemez veya üçüncü kişilere erişime açılamaz.
-4. Ticari ya da ticari olmayan hiçbir amaçla, kısmen ya da tamamen,
-   kullanılamaz.
+2. YASAKLAR
+   Bu lisans kapsamında Hak Sahiplerinin her ikisinin de önceden yazılı izni
+   olmadan Yazılım'ın tamamı veya herhangi bir bölümü:
+   a) Yayımlanamaz, dağıtılamaz, paylaşılamaz, yayınlanamaz, herkese açık bir
+      depoda (fork dahil) yayımlanamaz, uygulama mağazalarında ya da başka
+      bir kanalda sunulamaz, satılamaz, kiralanamaz, alt lisanslanamaz,
+      devredilemez veya üçüncü kişilerin erişimine açılamaz.
+   b) PR veya inceleme amacı dışında kullanılamaz, çalıştırılamaz, kopyalanamaz,
+      çoğaltılamaz, ticari ya da ticari olmayan başka bir amaçla işletilemez.
+   c) Değiştirilerek kendi uygulaması, ürünü, hizmeti veya türev eseri
+      oluşturulamaz; tersine mühendislik, kaynak koda dönüştürme veya benzeri
+      işlemler yapılamaz.
+   d) Bu lisansta açıkça verilen izin dışında herhangi bir amaçla depolanamaz
+      veya tutulamaz.
+   Herhangi bir değişiklik yalnızca PR olarak gönderilebilir; değiştirilmiş
+   bir kopyanın başka hiçbir şekilde yayımlanması veya dağıtılması yasaktır.
 
-Yazılım'ı kullanma, çoğaltma, değiştirme, dağıtma, yayınlama, ticari veya
-ticari olmayan amaçlarla işletme ve alt lisanslama hakları münhasıran Hak
-Sahiplerine, yani Mustafa Çetinkol ve Ege Kılavuz'a aittir. Bu haklar
-yalnızca Hak Sahipleri tarafından birlikte kullanılabilir.
+3. LİSANSIN DEVAMI VE SONA ERMESİ
+   Bu izin, koşullarına uyulduğu sürece geçerlidir. İzin yalnızca Hak Sahipleri
+   altında geliştirmeye katkı ve inceleme amacıyla verilmiştir; bu amaç
+   ortadan kalktığında veya bu lisansın herhangi bir hükmü ihlal edildiğinde
+   izin kendiliğinden sona erer ve kişi elindeki tüm kopyaları silmek zorundadır.
+   Yazılım'ı kullanma, çoğaltma, değiştirme, dağıtma, yayımlama ve alt
+   lisanslama hakları münhasıran Hak Sahipleri Mustafa Çetinkol ve Ege
+   Kılavuz'a aittir ve yalnızca onlar tarafından birlikte kullanılabilir.
+
+4. KATKILAR
+   Bir PR, yama veya inceleme yoluyla gönderilen her türlü katkı (kod, belge,
+   tasarım, görsel) Hak Sahiplerinin mülkiyetine geçer ve Hak Sahipleri
+   tarafından Yazılım ile aynı lisans altında veya ayrıca uygun gördükleri
+   şekilde kullanılabilir. Katkı gönderen kişi, gönderdiği katkı üzerinde
+   gerekli tüm haklara sahip olduğunu kabul eder.
+
+5. GARANTİ VE SORUMLULUK
+   YAZILIM "OLDUĞU GİBİ", AÇIK VEYA ZIMNİ HİÇBİR GARANTİ OLMAKSIZIN
+   SUNULMAKTADIR. HAK SAHİPLERİ, YAZILIM'IN KULLANIMINDAN VEYA
+   KULLANILAMAMASINDAN DOĞABİLECEK HİÇBİR DOĞRUDAN, DOLAYLI, ÖZEL, ARIZİ,
+   CEZAİ VEYA SONUÇSAL ZARARDAN SORUMLU DEĞİLDİR. LİSANSIN İHLALİ HALİNDE
+   HAK SAHİPLERİ İLGİLİ MEVZUAT KAPSAMINDAKİ TÜM HUKUKİ VE CEZAİ YOLLARA
+   BAŞVURMA HAKKINI SAKLI TUTAR.
 
 Bu lisans, Yazılım'ın herhangi bir kopyasına ya da bölümüne erişen herkesi
-bağlar. Lisansın ihlali halinde Hak Sahipleri, ilgili mevzuat kapsamındaki
-tüm hukuki ve cezai yollara başvurma hakkını saklı tutar.
-
-YAZILIM "OLDUĞU GİBİ", AÇIK VEYA ZIMNİ HİÇBİR GARANTİ OLMAKSIZIN
-SUNULMAKTADIR. HAK SAHİPLERİ, YAZILIM'IN KULLANIMINDAN VEYA
-KULLANILAMAMASINDAN DOĞABİLECEK HİÇBİR DOĞRUDAN, DOLAYLI, ÖZEL, ARIZİ,
-CEZAİ VEYA SONUÇSAL ZARARDAN SORUMLU DEĞİLDİR.
+bağlar.
 
 -------------------------------------------------------------------------------
 ENGLISH
@@ -46,28 +78,64 @@ ENGLISH
 This software, including its source code, object code, documentation, images,
 designs and all related intellectual property rights (the "Software"), is the
 exclusive property of Mustafa Çetinkol and Ege Kılavuz (jointly, the "Rights
-Holders") and is protected by copyright laws and international treaties.
+Holders") and is protected by copyright laws and international treaties. The
+Software is not open source; all rights are reserved except for the limited
+permission expressly granted below.
 
-Without the prior written permission of BOTH Rights Holders, no person may,
-in whole or in part:
+1. LIMITED PERMISSION (CONTRIBUTION AND REVIEW)
+   The Rights Holders grant any person a limited, non-exclusive,
+   non-transferable, revocable permission, solely to contribute to the
+   development of the Software under the management and supervision of the
+   Rights Holders, to:
+   a) download and store a copy of the Software's source code in a private
+      environment;
+   b) modify, build and test the Software solely to prepare and submit a
+      contribution (pull request / PR) to the official repository or to
+      perform code review at the Rights Holders' request;
+   c) submit prepared changes only through a PR to the official repository or
+      share them as review comments.
 
-1. use, run, copy, reproduce, download, store or retain the Software;
-2. modify, adapt, translate, compile, reverse engineer, decompile, disassemble
-   or create derivative works of the Software;
-3. distribute, publish, share, sell, rent, sublicense, transfer or otherwise
-   make the Software available to any third party;
-4. use the Software for any commercial or non-commercial purpose.
+2. PROHIBITIONS
+   Without the prior written permission of BOTH Rights Holders, the Software,
+   in whole or in part, may not:
+   a) be published, distributed, shared, released, hosted in any public
+      repository (including public forks), offered in any app store or other
+      channel, sold, rented, sublicensed, transferred or otherwise made
+      available to any third party;
+   b) be used, run, copied or reproduced for any purpose other than a PR or
+      review, or exploited for any commercial or non-commercial purpose;
+   c) be modified to create another application, product, service or
+      derivative work, or be subject to reverse engineering, decompilation or
+      similar acts;
+   d) be stored or retained for any purpose other than as expressly permitted
+      by this license.
+   Any modification may be submitted only as a PR; publishing or distributing a
+   modified copy in any other way is prohibited.
 
-All rights to use, copy, modify, distribute, publish, commercially or
-non-commercially exploit and sublicense the Software are reserved exclusively
-to the Rights Holders, Mustafa Çetinkol and Ege Kılavuz, and may be exercised
-only by them jointly.
+3. TERM AND TERMINATION
+   This permission remains in effect while its terms are complied with. It is
+   granted solely for contributing to and reviewing development under the
+   Rights Holders; if that purpose ceases or any provision of this license is
+   breached, the permission terminates automatically and the person must delete
+   all copies in their possession. All rights to use, copy, modify, distribute,
+   publish and sublicense the Software are reserved exclusively to the Rights
+   Holders, Mustafa Çetinkol and Ege Kılavuz, and may be exercised only by them
+   jointly.
+
+4. CONTRIBUTIONS
+   Every contribution (code, documentation, design, image) submitted through a
+   PR, patch or review becomes the property of the Rights Holders and may be
+   used by the Rights Holders under the same license as the Software or
+   otherwise as they see fit. The contributor represents that they hold all
+   necessary rights to the contribution they submit.
+
+5. WARRANTY AND LIABILITY
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED. IN NO EVENT SHALL THE RIGHTS HOLDERS BE LIABLE FOR ANY DIRECT,
+   INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY OR CONSEQUENTIAL DAMAGES ARISING
+   FROM THE USE OR INABILITY TO USE THE SOFTWARE. IN CASE OF ANY BREACH, THE
+   RIGHTS HOLDERS RESERVE ALL LEGAL AND CRIMINAL REMEDIES AVAILABLE UNDER
+   APPLICABLE LAW.
 
 This license binds every person who accesses any copy or portion of the
-Software. In case of any breach, the Rights Holders reserve all legal and
-criminal remedies available under applicable law.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED. IN NO EVENT SHALL THE RIGHTS HOLDERS BE LIABLE FOR ANY DIRECT,
-INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY OR CONSEQUENTIAL DAMAGES ARISING
-FROM THE USE OR INABILITY TO USE THE SOFTWARE.
+Software.
