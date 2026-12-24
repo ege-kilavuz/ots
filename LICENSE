@@ -1,21 +1,73 @@
-MIT License
+ÖTS – Ödev Takip Sistemi
+TÜM HAKLARI SAKLIDIR / ALL RIGHTS RESERVED
 
-Copyright (c) 2026 Mustafa Çetinkol
+Copyright (c) 2026 Mustafa Çetinkol ve Ege Kılavuz (birlikte "Hak Sahipleri")
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+-------------------------------------------------------------------------------
+TÜRKÇE
+-------------------------------------------------------------------------------
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Bu yazılım, kaynak kodu, nesne kodu, belgeleri, görselleri, tasarımları ve
+bunlarla ilgili tüm fikri mülkiyet hakları ("Yazılım") Mustafa Çetinkol ve
+Ege Kılavuz'a aittir ve telif hakkı kanunları ile uluslararası anlaşmalarla
+korunmaktadır.
+
+Hak Sahipleri'nin her ikisinin de önceden ve yazılı izni olmadan Yazılım'ın
+tamamı veya herhangi bir bölümü üzerinde aşağıdaki işlemler YAPILAMAZ:
+
+1. Kullanılamaz, çalıştırılamaz, kopyalanamaz, çoğaltılamaz, indirilemez,
+   depolanamaz veya herhangi bir ortamda tutulamaz.
+2. Değiştirilemez, uyarlanamaz, tercüme edilemez, derlenemez, tersine
+   mühendislik yapılamaz, kaynak koduna dönüştürülemez veya türev eser
+   oluşturulamaz.
+3. Dağıtılamaz, yayınlanamaz, paylaşılamaz, satılamaz, kiralanamaz,
+   alt lisanslanamaz, devredilemez veya üçüncü kişilere erişime açılamaz.
+4. Ticari ya da ticari olmayan hiçbir amaçla, kısmen ya da tamamen,
+   kullanılamaz.
+
+Yazılım'ı kullanma, çoğaltma, değiştirme, dağıtma, yayınlama, ticari veya
+ticari olmayan amaçlarla işletme ve alt lisanslama hakları münhasıran Hak
+Sahiplerine, yani Mustafa Çetinkol ve Ege Kılavuz'a aittir. Bu haklar
+yalnızca Hak Sahipleri tarafından birlikte kullanılabilir.
+
+Bu lisans, Yazılım'ın herhangi bir kopyasına ya da bölümüne erişen herkesi
+bağlar. Lisansın ihlali halinde Hak Sahipleri, ilgili mevzuat kapsamındaki
+tüm hukuki ve cezai yollara başvurma hakkını saklı tutar.
+
+YAZILIM "OLDUĞU GİBİ", AÇIK VEYA ZIMNİ HİÇBİR GARANTİ OLMAKSIZIN
+SUNULMAKTADIR. HAK SAHİPLERİ, YAZILIM'IN KULLANIMINDAN VEYA
+KULLANILAMAMASINDAN DOĞABİLECEK HİÇBİR DOĞRUDAN, DOLAYLI, ÖZEL, ARIZİ,
+CEZAİ VEYA SONUÇSAL ZARARDAN SORUMLU DEĞİLDİR.
+
+-------------------------------------------------------------------------------
+ENGLISH
+-------------------------------------------------------------------------------
+
+This software, including its source code, object code, documentation, images,
+designs and all related intellectual property rights (the "Software"), is the
+exclusive property of Mustafa Çetinkol and Ege Kılavuz (jointly, the "Rights
+Holders") and is protected by copyright laws and international treaties.
+
+Without the prior written permission of BOTH Rights Holders, no person may,
+in whole or in part:
+
+1. use, run, copy, reproduce, download, store or retain the Software;
+2. modify, adapt, translate, compile, reverse engineer, decompile, disassemble
+   or create derivative works of the Software;
+3. distribute, publish, share, sell, rent, sublicense, transfer or otherwise
+   make the Software available to any third party;
+4. use the Software for any commercial or non-commercial purpose.
+
+All rights to use, copy, modify, distribute, publish, commercially or
+non-commercially exploit and sublicense the Software are reserved exclusively
+to the Rights Holders, Mustafa Çetinkol and Ege Kılavuz, and may be exercised
+only by them jointly.
+
+This license binds every person who accesses any copy or portion of the
+Software. In case of any breach, the Rights Holders reserve all legal and
+criminal remedies available under applicable law.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+IMPLIED. IN NO EVENT SHALL THE RIGHTS HOLDERS BE LIABLE FOR ANY DIRECT,
+INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY OR CONSEQUENTIAL DAMAGES ARISING
+FROM THE USE OR INABILITY TO USE THE SOFTWARE.

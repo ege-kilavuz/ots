@@ -185,4 +185,4 @@ Gradle 8.14.3 için JDK 21 gerekir (`JAVA_HOME` JDK 21 klasörüne ayarlanmalı 
 
 ## Lisans
 
-Bu proje [MIT Lisansı](LICENSE) ile lisanslanmıştır. Telif hakkı © 2026 Mustafa Çetinkol.
+Bu proje **özel mülkiyetli (proprietary)** bir yazılımdır: tüm hakları saklıdır. Telif hakkı ve tüm fikri mülkiyet hakları © 2026 Mustafa Çetinkol ve Ege Kılavuz'a aittir. Yazılımın kullanılması, kopyalanması, değiştirilmesi, çoğaltılması, dağıtılması, yayınlanması, satılması veya alt lisanslanması yalnızca Hak Sahiplerinin her ikisinin de önceden yazılı izniyle mümkündür. Ayrıntılar için [LICENSE](LICENSE) dosyasına bakın.
