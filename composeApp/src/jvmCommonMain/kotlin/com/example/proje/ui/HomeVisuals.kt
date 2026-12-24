@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.sp
 import com.example.proje.data.AccentPalette
 import com.example.proje.data.AppSettings
 import com.example.proje.data.HomeworkStore
+import com.example.proje.data.ScheduleStore
 import com.example.proje.model.Homework
 import com.example.proje.model.Priority
 import com.example.proje.model.QuestionItem
@@ -82,6 +83,7 @@ import com.example.proje.model.newId
 import com.example.proje.service.StatsSummary
 import com.example.proje.service.SyncService
 import com.example.proje.service.parseQuickAdd
+import com.example.proje.service.resolveQuickAddDueDate
 import com.example.proje.util.today
 import java.time.LocalTime
 import java.time.ZoneId
@@ -831,12 +833,14 @@ fun addHomeworkFromQuickText(store: HomeworkStore, raw: String): Boolean {
     } else {
         defaultReminders()
     }
+    // Metinde açık tarih yoksa teslim tarihi ders programına göre bir sonraki ders günü olur.
+    val dueDate = resolveQuickAddDueDate(parsed, parsed.dueDate, ScheduleStore.instance.all)
     store.addHomework(
         Homework(
             id = newId(),
             title = parsed.title,
             subject = parsed.subject,
-            dueDate = parsed.dueDate,
+            dueDate = dueDate,
             reminders = reminders,
         ),
     )
