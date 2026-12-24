@@ -43,7 +43,7 @@ AAB üretin:
       senkronizasyonu için Firebase kullanır; fotoğraf ve ödevler cihazda tutulur).
 - [ ] Veri güvenliği formu dolduruldu: e-posta adresi ve grup kodu isteğe bağlı
       olarak Firebase Firestore'a gönderilir; bildirim izni, mikrofon (sesle ekleme),
-      kamera (fotoğraf çekme) izinleri açıklanır.
+      kamera (fotoğraf çekme, eşleşme QR kodunu okutma) izinleri açıklanır.
 - [ ] `bundleRelease` çıktısı Play Console'a yüklendi ve kapalı test kanalında denendi.
 
 ## 4. Sürüm notları

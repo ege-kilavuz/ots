@@ -80,8 +80,8 @@ private class HttpFailure(val status: Int, override val message: String?) : Exce
                     "Create database adımlarını tamamlamalısın."
             }
             if (m.contains("PERMISSION_DENIED") || status == 403) {
-                return "İzin reddedildi. Firestore kurallarının \"allow read, write: if request.auth != null;\" " +
-                    "olduğundan ve Anonymous oturum açmanın açık olduğundan emin ol."
+                return "İzin reddedildi. Firestore güvenlik kurallarının depodaki güncel firestore.rules " +
+                    "dosyasıyla yayınlandığından ve Anonymous oturum açmanın açık olduğundan emin ol."
             }
             if (m.contains("UNAUTHENTICATED") || status == 401) {
                 return "Oturum doğrulanamadı. Lütfen tekrar dene."
@@ -636,6 +636,9 @@ class SyncService private constructor() {
         val code = normalizeCode(rawCode)
         if (code.length != codeLength) {
             throw SyncException("Eşleşme kodu $codeLength karakter olmalı. Örn: K7M2QX")
+        }
+        if (!code.matches(Regex("^[A-Z2-9]{6}$"))) {
+            throw SyncException("Eşleşme kodu yalnızca harf ve 2-9 rakamlarından oluşmalı (örn. K7M2QX). 0 ve 1 kullanılmaz.")
         }
 
         val remoteSubjects: List<String> = try {

@@ -37,6 +37,8 @@ kotlin {
                 implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.kotlinx.serialization.json)
                 implementation(libs.okhttp)
+                // QR kod üretme/çözme (eşleşme daveti): Android ve masaüstünde ortak.
+                implementation(libs.zxing.core)
             }
         }
         val androidMain by getting {
@@ -48,6 +50,8 @@ kotlin {
                 // Fotoğraftaki yazıyı ödeve aktarma (OCR). Play Hizmetleri üzerinden
                 // model indirir; APK boyutunu şişirmez.
                 implementation(libs.mlkit.text.recognition)
+                // Eşleşme QR kodunu kamera ile okutmak için hazır tarama ekranı.
+                implementation(libs.zxing.android.embedded)
             }
         }
         val desktopMain by getting {

@@ -52,6 +52,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -60,6 +62,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,6 +86,7 @@ import com.example.proje.util.buildHomeworkIcs
 import com.example.proje.util.buildHomeworkShareText
 import com.example.proje.util.formatLongDate
 import com.example.proje.util.relativeDueLabel
+import kotlinx.coroutines.launch
 import com.example.proje.util.today
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -132,7 +136,19 @@ fun HomeworkDetailPage(
     var commentInput by remember { mutableStateOf("") }
     var celebrationTrigger by remember { mutableStateOf(0) }
     var celebrationMessage by remember { mutableStateOf("") }
-    val icsExport = rememberTextExportLauncher { _, _ -> }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    fun notify(message: String) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    val icsExport = rememberTextExportLauncher { ok, _ ->
+        notify(if (ok) "Takvim dosyası (.ics) kaydedildi." else "Takvim dosyası kaydedilmedi.")
+    }
 
     val status = homework.status
     val accent = statusColor(status, scheme)
@@ -200,6 +216,7 @@ fun HomeworkDetailPage(
 
     Scaffold(
         containerColor = scheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Ödev Detayı") },
@@ -209,7 +226,10 @@ fun HomeworkDetailPage(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { shareText(buildHomeworkShareText(homework), "ÖTS Ödev") }) {
+                    IconButton(onClick = {
+                        val ok = shareText(buildHomeworkShareText(homework), "ÖTS Ödev")
+                        if (!ok) notify("Paylaşım açılamadı.")
+                    }) {
                         Icon(Icons.Outlined.Share, contentDescription = "Paylaş")
                     }
                     IconButton(onClick = {

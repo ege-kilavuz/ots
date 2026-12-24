@@ -84,11 +84,20 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.proje.platform.copyToClipboard
+import com.example.proje.platform.decodeQrFromImage
+import com.example.proje.platform.isAndroidPlatform
+import com.example.proje.platform.rememberPhotoPicker
+import com.example.proje.platform.rememberQrScannerLauncher
+import com.example.proje.platform.shareText
 import com.example.proje.service.AccountService
 import com.example.proje.service.SyncException
 import com.example.proje.service.SyncService
+import com.example.proje.util.groupInviteText
+import com.example.proje.util.parseGroupCodeFromQr
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -106,9 +115,9 @@ fun SyncPage() {
     val snackbarHostState = remember { SnackbarHostState() }
     var busy by remember { mutableStateOf(false) }
 
-    var name by remember { mutableStateOf(sync.displayNameValue) }
-    var project by remember { mutableStateOf(sync.projectIdValue) }
-    var apiKey by remember { mutableStateOf(sync.apiKeyValue) }
+    var name by remember(sync.displayNameValue) { mutableStateOf(sync.displayNameValue) }
+    var project by remember(sync.projectIdValue) { mutableStateOf(sync.projectIdValue) }
+    var apiKey by remember(sync.apiKeyValue) { mutableStateOf(sync.apiKeyValue) }
     var code by remember { mutableStateOf("") }
 
     var confirmLeave by remember { mutableStateOf(false) }
@@ -164,13 +173,52 @@ fun SyncPage() {
         sync.createGroup()
     }, "Eşleşme oluşturuldu! Kodu arkadaşına ver, o da koda katılsın.")
 
-    fun joinGroup() = run({
+    fun joinGroup(overrideCode: String? = null) = run({
         val n = validName()
-        val c = code.trim()
+        val c = (overrideCode ?: code).trim()
         if (c.isEmpty()) throw SyncException("Arkadaşının verdiği eşleşme kodunu yaz.")
         sync.setDisplayName(n)
         sync.joinGroup(c)
     }, "Eşleşmeye katıldın! Ortak ödevler birkaç saniye içinde görünecek.")
+
+    fun handleQrRaw(raw: String?) {
+        when {
+            raw == null -> Unit // Kullanıcı taramayı iptal etti.
+            raw.isEmpty() -> toast("Seçilen resimde okunabilir bir QR kod bulunamadı.", error = true)
+            else -> {
+                val parsed = parseGroupCodeFromQr(raw)
+                if (parsed == null) {
+                    toast("QR kodunda geçerli bir eşleşme kodu yok. Kod 6 karakter olmalı (örn. K7M2QX).", error = true)
+                } else {
+                    code = parsed
+                    joinGroup(parsed)
+                }
+            }
+        }
+    }
+
+    val qrScanner = rememberQrScannerLauncher { raw -> handleQrRaw(raw) }
+
+    val qrImagePicker = rememberPhotoPicker { path ->
+        if (path != null) {
+            scope.launch {
+                val raw = withContext(Dispatchers.Default) {
+                    try {
+                        decodeQrFromImage(path)
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                handleQrRaw(raw ?: "")
+            }
+        }
+    }
+
+    fun shareGroupCode() {
+        val c = sync.currentGroupCode ?: return
+        val ok = shareText(groupInviteText(c), "ÖTS Eşleşme Daveti")
+        toast(if (ok) "Paylaşım penceresi açıldı." else "Paylaşım açılamadı.", error = !ok)
+    }
 
     fun saveName() = run({
         sync.setDisplayName(validName())
@@ -313,7 +361,10 @@ fun SyncPage() {
                             name = name,
                             onNameChange = { name = it },
                             code = code,
-                            onCodeChange = { code = it.uppercase() },
+                            onCodeChange = { raw ->
+                                code = raw.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }
+                                    .take(SyncService.codeLength)
+                            },
                             busy = busy,
                             onSaveName = {
                                 run({ sync.setDisplayName(validName()) }, "Adın kaydedildi.")
@@ -322,6 +373,12 @@ fun SyncPage() {
                             onJoin = { joinGroup() },
                             onReset = { confirmReset = true },
                             showReset = !sync.hasBuiltInConfig,
+                            scannerAvailable = qrScanner.isAvailable,
+                            scanLabel = qrScanner.label,
+                            scanHint = qrScanner.hint,
+                            onScanQr = { qrScanner.start() },
+                            showGalleryScan = isAndroidPlatform(),
+                            onScanQrImage = { qrImagePicker.pickFromGallery() },
                         )
                     } else {
                         GroupView(
@@ -339,6 +396,7 @@ fun SyncPage() {
                                     toast("Eşleşme kodu kopyalandı: $c")
                                 }
                             },
+                            onShare = { shareGroupCode() },
                         )
                     }
                 }

@@ -37,6 +37,7 @@ class FeaturesTest {
         assertEquals(LocalDate.of(2026, 12, 23), result.dueDate)
         assertEquals(19, result.hour)
         assertEquals(30, result.minute)
+        assertEquals("25 sayfa", result.title)
         assertTrue(result.title.contains("25 sayfa"))
         assertTrue(result.hasExplicitDate)
     }
@@ -49,16 +50,19 @@ class FeaturesTest {
         assertEquals(LocalDate.of(2027, 1, 5), iso.dueDate)
         assertEquals(9, iso.hour)
         assertEquals(15, iso.minute)
+        assertEquals("deney raporu", iso.title)
 
         val named = parseQuickAdd("Türkçe kompozisyon 25 Aralık", base)
         assertNotNull(named)
         assertEquals("Türkçe", named.subject)
         assertEquals(LocalDate.of(2026, 12, 25), named.dueDate)
+        assertEquals("kompozisyon", named.title)
 
         val numeric = parseQuickAdd("Kimya özet 3.1", base)
         assertNotNull(numeric)
         assertEquals("Kimya", numeric.subject)
         assertEquals(LocalDate.of(2026, 1, 3), numeric.dueDate)
+        assertEquals("özet", numeric.title)
     }
 
     @Test
@@ -67,7 +71,27 @@ class FeaturesTest {
         assertNotNull(cuma)
         assertEquals("İngilizce", cuma.subject)
         assertEquals(LocalDate.of(2026, 12, 25), cuma.dueDate)
+        assertEquals("kelime çalışması", cuma.title)
         assertNull(parseQuickAdd("   ", base))
+
+        val onlySubject = parseQuickAdd("Matematik", base)
+        assertNotNull(onlySubject)
+        assertEquals("Matematik", onlySubject.subject)
+        assertEquals("Matematik ödevi", onlySubject.title)
+
+        // Karşılama ekranındaki öneri: "Tarih özet çıkar 3 gün sonra"
+        val soon = parseQuickAdd("Tarih özet çıkar 3 gün sonra", base)
+        assertNotNull(soon)
+        assertEquals("Tarih", soon.subject)
+        assertEquals(base.plusDays(3), soon.dueDate)
+        assertEquals("özet çıkar", soon.title)
+        assertTrue(soon.hasExplicitDate)
+
+        val weeks = parseQuickAdd("Fizik proje 2 hafta sonra", base)
+        assertNotNull(weeks)
+        assertEquals("Fizik", weeks.subject)
+        assertEquals(base.plusDays(14), weeks.dueDate)
+        assertEquals("proje", weeks.title)
     }
 
     @Test

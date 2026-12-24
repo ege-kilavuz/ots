@@ -30,6 +30,8 @@ import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Login
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material3.AlertDialog
@@ -41,6 +43,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -397,6 +400,12 @@ internal fun GroupChooser(
     onJoin: () -> Unit,
     onReset: () -> Unit,
     showReset: Boolean = true,
+    scannerAvailable: Boolean = false,
+    scanLabel: String = "QR ile katıl",
+    scanHint: String = "Kamerayı arkadaşının ekranındaki QR koda doğrult.",
+    onScanQr: () -> Unit = {},
+    showGalleryScan: Boolean = false,
+    onScanQrImage: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     SyncCardBox {
@@ -434,14 +443,17 @@ internal fun GroupChooser(
             SyncSectionHeader(Icons.Outlined.Login, "Koda katıl")
             Spacer(Modifier.height(6.dp))
             Text(
-                "Arkadaşın sana 6 karakterlik eşleşme kodunu verdi mi? Buraya yaz ve gruba katıl.",
+                "Arkadaşın sana 6 karakterlik eşleşme kodunu verdi mi? Buraya yaz ve gruba katıl. " +
+                    "Ya da arkadaşının gösterdiği QR kodu okut; kod kendiliğinden dolsun.",
                 style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 18.2.sp, color = scheme.onSurfaceVariant),
             )
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = code,
-                    onValueChange = { onCodeChange(it.take(SyncService.codeLength)) },
+                    onValueChange = { raw ->
+                        onCodeChange(raw.filter { it.isLetterOrDigit() }.take(SyncService.codeLength))
+                    },
                     modifier = Modifier.weight(1f),
                     label = { Text("Eşleşme kodu") },
                     placeholder = { Text("K7M2QX") },
@@ -459,6 +471,31 @@ internal fun GroupChooser(
                     Icon(Icons.Outlined.Login, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text("Katıl")
+                }
+            }
+            if (scannerAvailable) {
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = onScanQr,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 10.dp),
+                ) {
+                    Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(19.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(scanLabel)
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    scanHint,
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, color = scheme.onSurfaceVariant),
+                )
+                if (showGalleryScan) {
+                    TextButton(onClick = onScanQrImage, enabled = !busy) {
+                        Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Galeriden / ekran görüntüsünden QR seç")
+                    }
                 }
             }
         }

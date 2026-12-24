@@ -55,12 +55,8 @@ import androidx.compose.ui.unit.sp
 import com.example.proje.data.HomeworkStore
 import com.example.proje.model.Homework
 import com.example.proje.model.Priority
-import com.example.proje.model.Reminder
-import com.example.proje.model.defaultReminders
-import com.example.proje.model.newId
 import com.example.proje.platform.rememberSpeechInputLauncher
 import com.example.proje.service.computeStats
-import com.example.proje.service.parseQuickAdd
 import com.example.proje.util.daysFromToday
 import com.example.proje.util.today
 
@@ -70,31 +66,20 @@ fun HomeworkListPage(
     onAdd: () -> Unit,
     onOpenDetail: (String) -> Unit,
     onOpenStats: () -> Unit = {},
+    initialFilter: HomeworkFilter = HomeworkFilter.ALL,
 ) {
     store.version
     val scheme = MaterialTheme.colorScheme
     var query by remember { mutableStateOf("") }
     var quickInput by remember { mutableStateOf("") }
-    var activeFilter by remember { mutableStateOf(HomeworkFilter.ALL) }
+    var activeFilter by remember(initialFilter) { mutableStateOf(initialFilter) }
     var celebrationTrigger by remember { mutableStateOf(0) }
     var celebrationMessage by remember { mutableStateOf("") }
 
     fun submitQuick(raw: String) {
-        val parsed = parseQuickAdd(raw, today()) ?: return
-        val reminders = if (parsed.hour != null) {
-            listOf(Reminder(0, parsed.hour, parsed.minute ?: 0))
-        } else {
-            defaultReminders()
+        if (addHomeworkFromQuickText(store, raw)) {
+            quickInput = ""
         }
-        val hw = Homework(
-            id = newId(),
-            title = parsed.title,
-            subject = parsed.subject,
-            dueDate = parsed.dueDate,
-            reminders = reminders,
-        )
-        store.addHomework(hw)
-        quickInput = ""
     }
 
     val speech = rememberSpeechInputLauncher { recognized ->
@@ -358,7 +343,7 @@ fun HomeworkListPage(
     }
 }
 
-private enum class HomeworkFilter(val label: String) {
+enum class HomeworkFilter(val label: String) {
     ALL("Tümü"),
     TODAY("Bugün"),
     OVERDUE("Gecikmiş"),

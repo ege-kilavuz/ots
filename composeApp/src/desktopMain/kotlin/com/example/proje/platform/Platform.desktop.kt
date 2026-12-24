@@ -6,11 +6,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
 import java.awt.Desktop
 import java.awt.Toolkit
 import java.awt.datatransfer.StringSelection
 import java.io.File
 import java.net.URI
+import javax.imageio.ImageIO
 import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
 
@@ -53,6 +60,7 @@ actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
 
 @Composable
 actual fun rememberPhotoPicker(onPicked: (String?) -> Unit): PhotoPickerLauncher {
+    val latestOnPicked by rememberUpdatedState(onPicked)
     return remember {
         object : PhotoPickerLauncher {
             override fun pickFromGallery() {
@@ -68,13 +76,13 @@ actual fun rememberPhotoPicker(onPicked: (String?) -> Unit): PhotoPickerLauncher
                     )
                     val result = chooser.showOpenDialog(null)
                     if (result == JFileChooser.APPROVE_OPTION && chooser.selectedFile != null) {
-                        onPicked(chooser.selectedFile.absolutePath)
+                        latestOnPicked(chooser.selectedFile.absolutePath)
                     } else {
-                        onPicked(null)
+                        latestOnPicked(null)
                     }
                 } catch (e: Exception) {
                     println("ÖTS: Fotoğraf seçilemedi: $e")
-                    onPicked(null)
+                    latestOnPicked(null)
                 }
             }
 
@@ -159,6 +167,68 @@ actual fun rememberSpeechInputLauncher(onResult: (String?) -> Unit): SpeechInput
 }
 
 actual suspend fun recognizeTextFromImage(path: String): String? = null
+
+@Composable
+actual fun rememberQrScannerLauncher(onResult: (String?) -> Unit): QrScannerLauncher {
+    val latest by rememberUpdatedState(onResult)
+    return remember {
+        object : QrScannerLauncher {
+            override val isAvailable: Boolean = true
+            override val label: String = "QR resmi seç"
+            override val hint: String = "QR kod içeren bir ekran görüntüsü ya da fotoğraf seç."
+            override fun start() {
+                try {
+                    val chooser = JFileChooser()
+                    chooser.dialogTitle = "QR kod resmi seç"
+                    chooser.fileFilter = FileNameExtensionFilter(
+                        "Resimler (jpg, png, bmp)",
+                        "jpg",
+                        "jpeg",
+                        "png",
+                        "bmp",
+                    )
+                    if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION && chooser.selectedFile != null) {
+                        val decoded = decodeQrFromImage(chooser.selectedFile.absolutePath)
+                        // Boş metin: dosya seçildi ama içinde okunabilir QR yok.
+                        latest(decoded ?: "")
+                    } else {
+                        latest(null)
+                    }
+                } catch (e: Exception) {
+                    println("ÖTS: QR resmi okunamadı: $e")
+                    latest("")
+                }
+            }
+        }
+    }
+}
+
+actual fun decodeQrFromImage(path: String): String? {
+    val reader = MultiFormatReader()
+    return try {
+        val file = File(path)
+        if (!file.exists()) return null
+        val image = ImageIO.read(file) ?: return null
+        val width = image.width
+        val height = image.height
+        if (width <= 0 || height <= 0) return null
+        val pixels = IntArray(width * height)
+        image.getRGB(0, 0, width, height, pixels, 0, width)
+        val source = RGBLuminanceSource(width, height, pixels)
+        val binary = BinaryBitmap(HybridBinarizer(source))
+        reader.setHints(
+            mapOf(
+                DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
+                DecodeHintType.TRY_HARDER to true,
+            ),
+        )
+        reader.decodeWithState(binary).text
+    } catch (_: Exception) {
+        null
+    } finally {
+        reader.reset()
+    }
+}
 
 actual fun refreshWidgets() {
     // Masaüstünde ana ekran widget'ı yok.
