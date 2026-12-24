@@ -174,7 +174,7 @@ jobs:
 
   ios:
     name: iOS framework ve Xcode derlemesi
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: Depoyu çek
         uses: actions/checkout@v4
@@ -206,4 +206,4 @@ jobs:
           xcodegen generate
           xcodebuild -project OTS.xcodeproj -scheme OTS -sdk iphonesimulator \
             -configuration Debug -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
