@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.example.proje.data.HomeworkStore
+import com.example.proje.data.ScheduleStore
 import com.example.proje.platform.PlatformBackHandler
 import com.example.proje.service.AccountService
 import com.example.proje.service.NotificationService
@@ -37,6 +38,7 @@ fun OtsApp() {
         if (!store.loaded) {
             NotificationService.instance.init()
             NotificationService.instance.rescheduleDailySummary()
+            ScheduleStore.instance.load()
             store.load()
             NotificationService.instance.rescheduleAll(store.all)
             sync.attachStore(store)

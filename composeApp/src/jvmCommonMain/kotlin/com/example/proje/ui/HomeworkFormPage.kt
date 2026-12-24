@@ -102,6 +102,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.proje.data.HomeworkStore
+import com.example.proje.data.ScheduleStore
 import com.example.proje.kCollapsedSubjectCount
 import com.example.proje.kMaarifSubjects
 import com.example.proje.model.Homework
@@ -117,8 +118,11 @@ import com.example.proje.platform.rememberSpeechInputLauncher
 import com.example.proje.service.SyncException
 import com.example.proje.service.SyncService
 import com.example.proje.service.parseQuickAdd
+import com.example.proje.service.resolveQuickAddDueDate
 import com.example.proje.util.dateOnly
 import com.example.proje.util.formatLongDate
+import com.example.proje.util.formatShortDate
+import com.example.proje.util.kDayNames
 import com.example.proje.util.relativeDueLabel
 import com.example.proje.util.today
 import kotlinx.coroutines.launch
@@ -173,6 +177,9 @@ fun HomeworkFormPage(
     val scheme = MaterialTheme.colorScheme
     val existing = remember(existingId) { existingId?.let { store.findById(it) } }
     val editing = existing != null
+    val schedule = ScheduleStore.instance
+    schedule.version
+    val baseToday = remember { today() }
 
     var titleValue by remember { mutableStateOf(existing?.title ?: "") }
     var subjectValue by remember { mutableStateOf(existing?.subject ?: "") }
@@ -181,7 +188,31 @@ fun HomeworkFormPage(
     var dueDate by remember {
         mutableStateOf(dateOnly(existing?.dueDate ?: initialDate ?: today()))
     }
+    // Teslim tarihi ders programından otomatik mi geliyor? Kullanıcı elle tarih seçerse false olur.
+    var dueDateAuto by remember { mutableStateOf(existing == null) }
+    var showScheduleEditor by remember { mutableStateOf(false) }
     var titleError by remember { mutableStateOf<String?>(null) }
+
+    /** Ders değişince (yeni ödevde) teslim tarihini ders programına göre günceller. */
+    fun onSubjectChanged(newSubject: String) {
+        subjectValue = newSubject
+        if (editing) return
+        val next = schedule.suggestedDueDate(newSubject, baseToday, initialDate)
+        if (next != null) {
+            dueDate = next
+            dueDateAuto = true
+        } else if (dueDateAuto) {
+            dueDate = dateOnly(initialDate ?: baseToday)
+        }
+    }
+
+    // Ders programı düzenlenip kapatıldığında otomatik tarihi tazele.
+    LaunchedEffect(schedule.version) {
+        if (!editing && dueDateAuto) {
+            val next = schedule.suggestedDueDate(subjectValue, baseToday, initialDate)
+            if (next != null) dueDate = next
+        }
+    }
 
     val questions = remember {
         mutableStateListOf<QuestionDraft>().apply {
@@ -272,7 +303,10 @@ fun HomeworkFormPage(
         titleValue = parsed.title
         titleError = null
         if (parsed.subject != "Genel") subjectValue = parsed.subject
-        dueDate = parsed.dueDate
+        // Metinde açık tarih yoksa ders programındaki sonraki ders günü kullanılır.
+        val quickDue = resolveQuickAddDueDate(parsed, baseToday, schedule.all)
+        dueDate = quickDue
+        dueDateAuto = !parsed.hasExplicitDate && quickDue != parsed.dueDate
         if (parsed.hour != null) {
             val reminder = Reminder(0, parsed.hour, parsed.minute ?: 0)
             if (!isDuplicateReminder(reminder, -1)) {
@@ -280,7 +314,7 @@ fun HomeworkFormPage(
                 reminders.sortWith(reminderComparator)
             }
         }
-        showMessage("Hızlı ekleme ayrıştırıldı: ${parsed.title} • ${formatLongDate(parsed.dueDate)}")
+        showMessage("Hızlı ekleme ayrıştırıldı: ${parsed.title} • ${formatLongDate(dueDate)}")
     }
 
     val speech = rememberSpeechInputLauncher { recognized ->
@@ -372,6 +406,7 @@ fun HomeworkFormPage(
                     val millis = dateState.selectedDateMillis
                     if (millis != null) {
                         dueDate = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                        dueDateAuto = false
                     }
                     showDatePicker = false
                 }) { Text("Tamam") }
@@ -626,7 +661,7 @@ fun HomeworkFormPage(
                 // ------------------------------------------------------ Ders
                 OutlinedTextField(
                     value = subjectValue,
-                    onValueChange = { subjectValue = it },
+                    onValueChange = { onSubjectChanged(it) },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Ders") },
                     placeholder = { Text("Örn: Matematik (veya aşağıdan seç)") },
@@ -666,7 +701,7 @@ fun HomeworkFormPage(
                             FilterChip(
                                 selected = typedSubject == subject,
                                 onClick = {
-                                    subjectValue = if (typedSubject == subject) "" else subject
+                                    onSubjectChanged(if (typedSubject == subject) "" else subject)
                                 },
                                 label = { Text(subject, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp)) },
                             )
@@ -690,7 +725,7 @@ fun HomeworkFormPage(
                                 FilterChip(
                                     selected = typedSubject == subject,
                                     onClick = {
-                                        subjectValue = if (typedSubject == subject) "" else subject
+                                        onSubjectChanged(if (typedSubject == subject) "" else subject)
                                     },
                                     label = { Text(subject, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp)) },
                                 )
@@ -817,7 +852,58 @@ fun HomeworkFormPage(
                     }
                     Icon(Icons.Outlined.EditCalendar, contentDescription = null, tint = scheme.onSurfaceVariant)
                 }
-                Spacer(Modifier.height(22.dp))
+                val scheduleSubject = subjectValue.trim()
+                val nextLessonDate = remember(schedule.version, scheduleSubject, baseToday, initialDate) {
+                    if (scheduleSubject.isEmpty()) null
+                    else schedule.suggestedDueDate(scheduleSubject, baseToday, initialDate)
+                }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(
+                            onClick = { showScheduleEditor = true },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                        ) {
+                            Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text(
+                                if (schedule.isEmpty) "Ders programı ekle" else "Ders programı",
+                                style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        if (nextLessonDate != null && dueDate != nextLessonDate) {
+                            TextButton(
+                                onClick = {
+                                    dueDate = nextLessonDate
+                                    dueDateAuto = true
+                                },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                            ) {
+                                Text(
+                                    "Sonraki derse ayarla: ${formatShortDate(nextLessonDate)}",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
+                                )
+                            }
+                        }
+                    }
+                    if (nextLessonDate != null && dueDate == nextLessonDate) {
+                        Text(
+                            "Ders programına göre: $scheduleSubject • " +
+                                "${kDayNames.getOrElse(nextLessonDate.dayOfWeek.value - 1) { "" }}, " +
+                                formatShortDate(nextLessonDate),
+                            modifier = Modifier.padding(start = 6.dp, bottom = 2.dp),
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 12.sp,
+                                color = scheme.primary,
+                                fontWeight = FontWeight.W600,
+                            ),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
 
                 // ------------------------------------------------ Hatırlatıcılar
                 SectionTitle(Icons.Outlined.NotificationsActive, "Hatırlatıcılar")
@@ -1084,7 +1170,7 @@ fun HomeworkFormPage(
                                         val parsed = parseQuickAdd(firstLine, today())
                                         titleValue = (parsed?.title ?: firstLine).take(80)
                                         titleError = null
-                                        if (parsed != null && parsed.subject != "Genel") subjectValue = parsed.subject
+                                        if (parsed != null && parsed.subject != "Genel") onSubjectChanged(parsed.subject)
                                     }
                                     // İlk satır başlığa alındıysa notta tekrarlanmaz; kalan satırlar eklenir.
                                     val noteAddition = if (titleFilledFromImage && rest.isNotEmpty()) rest else clean
@@ -1203,6 +1289,10 @@ fun HomeworkFormPage(
                 }
             }
         }
+    }
+
+    if (showScheduleEditor) {
+        ScheduleEditorDialog(onDismiss = { showScheduleEditor = false })
     }
 }
 
