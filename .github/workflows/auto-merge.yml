@@ -34,6 +34,8 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           RUN_EVENT: ${{ github.event.workflow_run.event }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           FORCE_PR: ${{ inputs.pr }}
           AUTO_MERGE_AUTHOR: ege-kilavuz
           AUTO_MERGE_HEAD_REPO: ege-kilavuz/ots
@@ -48,7 +50,16 @@ jobs:
               echo "Bu calisma PR olayiyla tetiklenmemis ($RUN_EVENT); otomatik birlestirme atlaniyor."
               exit 0
             fi
-            PR=$(gh api "repos/$REPO/actions/runs/$RUN_ID/pull_requests" --jq '.[0].number // empty')
+            # Fork PR'larinda calismanin "pull_requests" alani bos gelir; acik PR'lar
+            # arasindan bas commit SHA'si (yedek olarak kaynak dal) eslesen bulunur.
+            OPEN_PRS=$(gh pr list --repo "$REPO" --state open --limit 100 \
+              --json number,headRefName,headRefOid,headRepositoryOwner)
+            PR=$(printf '%s' "$OPEN_PRS" | jq -r --arg sha "$RUN_HEAD_SHA" \
+              '[.[] | select(.headRefOid == $sha)][0].number // empty')
+            if [ -z "$PR" ]; then
+              PR=$(printf '%s' "$OPEN_PRS" | jq -r --arg branch "$RUN_HEAD_BRANCH" --arg owner "$AUTO_MERGE_AUTHOR" \
+                '[.[] | select(.headRefName == $branch and .headRepositoryOwner.login == $owner)][0].number // empty')
+            fi
             if [ -z "$PR" ]; then
               echo "Bu calismaya bagli acik PR bulunamadi; atlaniyor."
               exit 0
@@ -95,10 +106,10 @@ jobs:
           gh pr review "$PR" --repo "$REPO" --approve \
             --body "Kontroller (testler + Android debug derlemesi) basarili oldu; otomatik birlestirme kapsaminda (ege-kilavuz) onaylandi." >/dev/null 2>&1 || true
 
-          if gh pr merge "$PR" --repo "$REPO" --squash --delete-branch --auto; then
+          if gh pr merge "$PR" --repo "$REPO" --squash --auto; then
             echo "PR #$PR otomatik birlestirme kuyruguna alindi (auto-merge)."
           else
             # Depoda auto-merge kapaliysa kontroller gectigi icin dogrudan birlestir.
-            gh pr merge "$PR" --repo "$REPO" --squash --delete-branch
+            gh pr merge "$PR" --repo "$REPO" --squash
             echo "PR #$PR birlestirildi."
           fi

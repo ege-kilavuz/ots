@@ -168,7 +168,8 @@ Sürüm bilgileri şu iki dosyada tutulur ve iş akışı tarafından otomatik g
 - `Derleme, Sürüm ve Yayın` iş akışı bir PR için **başarıyla** tamamlandığında tetiklenir (`workflow_run`).
 - Yalnızca şu koşulları sağlayan PR'lar birleştirilir: yazar `ege-kilavuz`, kaynak depo `ege-kilavuz/ots`, hedef dal `main`, PR açık ve taslak değil, çakışma yok ve tüm kontroller başarılı (ya da atlanmış).
 - Kontrol başarısızsa, PR başka biri tarafından açıldıysa ya da başka bir depodan geldiyse iş akışı hiçbir şey yapmaz; bu PR'lar eskisi gibi insan incelemesi bekler.
-- Birleştirme `squash` yöntemiyle yapılır ve kaynak dal silinir. `workflow_dispatch` ile bir PR numarası verilerek elle de tetiklenebilir.
+- Fork PR'larında GitHub çalışma kaydında PR numarası boş geldiği için PR, baş commit SHA'sı (yedek olarak fork'taki kaynak dal adı) üzerinden açık PR'lar arasından bulunur.
+- Birleştirme `squash` yöntemiyle yapılır. `workflow_dispatch` ile bir PR numarası verilerek elle de tetiklenebilir.
 
 ## Geliştirme
 
