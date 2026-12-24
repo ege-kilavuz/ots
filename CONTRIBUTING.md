@@ -4,8 +4,11 @@
 hataları nasıl bildireceğini, değişiklikleri nasıl geliştirilip test edeceğini
 ve pull request (PR) akışını anlatır.
 
-Bu proje [Davranış Kuralları](CODE_OF_CONDUCT.md) ve [MIT Lisansı](LICENSE)
-altındadır. Katkı vererek bu iki belgeyi kabul etmiş sayılırsın.
+Bu proje [Davranış Kuralları](CODE_OF_CONDUCT.md) ve [telif hakkı lisansı](LICENSE)
+altındadır. Katkı vererek bu iki belgeyi kabul etmiş sayılırsın ve gönderdiğin
+katkıların (kod, belge, tasarım) bu projenin Hak Sahipleri Mustafa Çetinkol ve
+Ege Kılavuz'a ait olmasını kabul edersin. Lisans hakkındaki sorularını PR
+yorumu üzerinden sorabilirsin.
 
 ## İletişim ve bildirim
 
