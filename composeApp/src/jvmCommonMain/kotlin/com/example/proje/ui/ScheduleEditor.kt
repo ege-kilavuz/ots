@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditCalendar
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.rounded.Close
@@ -87,6 +88,7 @@ fun ScheduleEditorDialog(onDismiss: () -> Unit) {
     store.version
     sync.version
     val scheme = MaterialTheme.colorScheme
+    val inGroup = sync.inGroup
 
     var showSlotDialog by remember { mutableStateOf(false) }
     var editingSlot by remember { mutableStateOf<LessonSlot?>(null) }
@@ -176,13 +178,55 @@ fun ScheduleEditorDialog(onDismiss: () -> Unit) {
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    "Haftalık ders programını gir. Ödev eklerken ders adını seçtiğinde teslim tarihi " +
-                                        "otomatik olarak o dersin bir sonraki gününe ayarlanır (bugünden sonraki ilk ders günü). " +
-                                        "Tarihi istersen elle değiştirebilirsin.",
+                                    "Haftalık ders programını gir. Aynı ders haftada birden fazla güne ve/veya aynı gün " +
+                                        "birden fazla ders saatine eklenebilir (ör. blok ders için eklerken birden fazla saat seç). " +
+                                        "Ödev eklerken ders adını seçtiğinde teslim tarihi otomatik olarak o dersin bir sonraki " +
+                                        "gününe ayarlanır (bugünden sonraki ilk ders günü). Tarihi istersen elle değiştirebilirsin.",
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         fontSize = 13.sp,
                                         lineHeight = 18.2.sp,
                                         color = scheme.onSurfaceVariant,
+                                    ),
+                                )
+                            }
+                        }
+                        if (inGroup) {
+                            Spacer(Modifier.height(10.dp))
+                            OtsCard(
+                                padding = PaddingValues(14.dp),
+                                color = scheme.tertiaryContainer.copy(alpha = 0.55f),
+                            ) {
+                                Row(verticalAlignment = Alignment.Top) {
+                                    Icon(
+                                        Icons.Outlined.Groups,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = scheme.onTertiaryContainer,
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        "Eşleşme grubunun (${sync.currentGroupCode}) ders programı ortaktır: burada " +
+                                            "eklediğin, düzenlediğin ya da sildiğin dersler gruptaki arkadaşlarına da eşitlenir. " +
+                                            "Arkadaşının eklediği dersler sana geldiğinde ödev formundaki otomatik teslim " +
+                                            "tarihi de o programa göre hesaplanır.",
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontSize = 13.sp,
+                                            lineHeight = 18.2.sp,
+                                            color = scheme.onTertiaryContainer,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                        sync.groupScheduleError?.let { error ->
+                            Spacer(Modifier.height(8.dp))
+                            OtsCard(padding = PaddingValues(12.dp), color = scheme.errorContainer) {
+                                Text(
+                                    error,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 12.5.sp,
+                                        lineHeight = 17.sp,
+                                        color = scheme.onErrorContainer,
                                     ),
                                 )
                             }
@@ -318,8 +362,8 @@ fun ScheduleEditorDialog(onDismiss: () -> Unit) {
                 showSlotDialog = false
                 editingSlot = null
             },
-            onSave = { candidate ->
-                val error = if (editingSlot == null) schedule.add(candidate) else schedule.update(candidate)
+            onSave = { candidates ->
+                val error = if (editingSlot == null) schedule.addMany(candidates) else schedule.update(candidates.first())
                 if (error == null) {
                     showSlotDialog = false
                     editingSlot = null
@@ -343,14 +387,14 @@ private fun LessonSlotDialog(
     initial: LessonSlot?,
     subjectSuggestions: List<String>,
     onDismiss: () -> Unit,
-    onSave: (LessonSlot) -> String?,
+    onSave: (List<LessonSlot>) -> String?,
     onDelete: (() -> Unit)?,
 ) {
     val scheme = MaterialTheme.colorScheme
     val editing = initial != null
     var subject by remember { mutableStateOf(initial?.subject ?: "") }
     var day by remember { mutableStateOf(initial?.dayOfWeek ?: 1) }
-    var period by remember { mutableStateOf(initial?.period ?: 1) }
+    var periods by remember { mutableStateOf(setOf(initial?.period ?: 1)) }
     var room by remember { mutableStateOf(initial?.room ?: "") }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -427,22 +471,51 @@ private fun LessonSlotDialog(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Text(
-                    "Ders saati",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.W700),
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Ders saati",
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.W700),
+                    )
+                    if (!editing) {
+                        Text(
+                            if (periods.size > 1) "${periods.size} saat seçili" else "Birden fazla seçilebilir",
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.5.sp, color = scheme.primary),
+                        )
+                    }
+                }
                 Spacer(Modifier.height(4.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     for (p in 1..kMaxLessonPeriod) {
+                        val selected = p in periods
                         FilterChip(
-                            selected = period == p,
-                            onClick = { period = p },
+                            selected = selected,
+                            onClick = {
+                                error = null
+                                if (editing) {
+                                    periods = setOf(p)
+                                } else {
+                                    // Aynı ders aynı gün birden fazla saatte olabilir (blok ders).
+                                    periods = if (selected) {
+                                        if (periods.size > 1) periods - p else periods
+                                    } else {
+                                        periods + p
+                                    }
+                                }
+                            },
                             label = { Text("$p", style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp)) },
                         )
                     }
+                }
+                if (!editing) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Aynı ders birden fazla saat sürüyorsa saatleri birlikte seç; her saat ayrı kayıt olarak eklenir.",
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, color = scheme.onSurfaceVariant, lineHeight = 16.sp),
+                    )
                 }
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
@@ -459,17 +532,19 @@ private fun LessonSlotDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val candidate = LessonSlot(
-                        id = initial?.id ?: newId(),
-                        dayOfWeek = day,
-                        period = period,
-                        subject = subject,
-                        room = room,
-                    )
-                    val result = onSave(candidate)
+                    val candidates = periods.sorted().map { p ->
+                        LessonSlot(
+                            id = initial?.id ?: newId(),
+                            dayOfWeek = day,
+                            period = p,
+                            subject = subject,
+                            room = room,
+                        )
+                    }
+                    val result = onSave(candidates)
                     if (result != null) error = result
                 },
-            ) { Text(if (editing) "Kaydet" else "Ekle") }
+            ) { Text(if (editing) "Kaydet" else if (periods.size > 1) "Ekle (${periods.size})" else "Ekle") }
         },
         dismissButton = {
             Row(verticalAlignment = Alignment.CenterVertically) {

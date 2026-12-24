@@ -1,11 +1,14 @@
 package com.example.proje.model
 
 import com.example.proje.util.intOrNull
+import com.example.proje.util.isoMillis
 import com.example.proje.util.kDayNames
+import com.example.proje.util.parseInstantOrNull
 import com.example.proje.util.stringOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.time.Instant
 
 /** Haftalık ders programında bir dersin en fazla kaçıncı saat olabileceği. */
 const val kMaxLessonPeriod = 12
@@ -13,8 +16,11 @@ const val kMaxLessonPeriod = 12
 /**
  * Haftalık ders programındaki tek bir ders kaydı.
  *
- * [dayOfWeek] 1 = Pazartesi ... 7 = Pazar (java.time.DayOfWeek.value ile aynı),
- * [period] 1..[kMaxLessonPeriod] arası ders saati.
+ * Aynı ders haftada birden fazla güne ve/veya aynı gün birden fazla ders saatine
+ * ayrı kayıtlar olarak girilebilir (blok ders gibi). [dayOfWeek] 1 = Pazartesi ...
+ * 7 = Pazar (java.time.DayOfWeek.value ile aynı), [period] 1..[kMaxLessonPeriod] arası
+ * ders saati. [updatedAt] eşleşme grubunda iki cihazın aynı saati farklı doldurması
+ * durumunda son değişikliğin kazanması için kullanılır.
  */
 data class LessonSlot(
     val id: String = newId(),
@@ -22,6 +28,7 @@ data class LessonSlot(
     val period: Int,
     val subject: String,
     val room: String = "",
+    val updatedAt: Instant = Instant.EPOCH,
 ) {
     /** "Pazartesi" gibi gün adı; geçersizse boş metin. */
     val dayName: String get() = kDayNames.getOrElse(dayOfWeek - 1) { "" }
@@ -35,6 +42,7 @@ data class LessonSlot(
         put("period", period)
         put("subject", subject)
         put("room", room)
+        put("updatedAt", isoMillis(updatedAt))
     }
 
     companion object {
@@ -50,6 +58,7 @@ data class LessonSlot(
                 period = period,
                 subject = subject.replace(Regex("\\s+"), " "),
                 room = json.stringOrNull("room")?.trim().orEmpty(),
+                updatedAt = parseInstantOrNull(json.stringOrNull("updatedAt")) ?: Instant.EPOCH,
             )
         }
     }

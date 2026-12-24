@@ -2,6 +2,7 @@ package com.example.proje.service
 
 import androidx.compose.runtime.mutableStateOf
 import com.example.proje.data.HomeworkStore
+import com.example.proje.data.ScheduleStore
 import com.example.proje.kFirebaseApiKey
 import com.example.proje.kFirebaseProjectId
 import com.example.proje.kHasBuiltInFirebase
@@ -98,29 +99,37 @@ private class GroupDoc(
     val names: Map<String, String>,
     val itemsJson: String,
     val subjects: List<String>,
+    val scheduleJson: String,
     val updateTime: String,
 ) {
     val items: List<JsonObject>
-        get() {
-            if (itemsJson.trim().isEmpty()) return emptyList()
-            return try {
-                val decoded = Json.parseToJsonElement(itemsJson)
-                (decoded as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList()
-            } catch (_: Exception) {
-                emptyList()
-            }
+        get() = parseJsonObjects(itemsJson)
+
+    /** Gruptaki ders programı kayıtları (silme işaretli kayıtlar dahil). */
+    val schedule: List<JsonObject>
+        get() = parseJsonObjects(scheduleJson)
+
+    private fun parseJsonObjects(raw: String): List<JsonObject> {
+        if (raw.trim().isEmpty()) return emptyList()
+        return try {
+            val decoded = Json.parseToJsonElement(raw)
+            (decoded as? JsonArray)?.mapNotNull { it as? JsonObject } ?: emptyList()
+        } catch (_: Exception) {
+            emptyList()
         }
+    }
 }
 
 /**
  * Eşleşme (ortak ödev) servisi.
  *
- * Firebase Authentication (anonim) + Cloud Firestore REST API kullanır.
+ * Firebase Authentication + Cloud Firestore REST API kullanır.
  * Her grup `groups/{kod}` belgesinde tutulur:
  *   * members : [uid, ...]
  *   * names   : {uid: "Ad"}
  *   * itemsJson : JSON metni olarak ödev listesi + silme kayıtları
  *   * subjects : ["Ders", ...] gruba özel (Maarif listesinde olmayan) dersler
+ *   * scheduleJson : JSON metni olarak ortak haftalık ders programı + silme kayıtları
  */
 class SyncService private constructor() {
     companion object {
@@ -168,6 +177,8 @@ class SyncService private constructor() {
     private var customSubjects: List<String> = emptyList()
     private var subjectsError: String? = null
     private var subjectsPushBlocked = false
+    private var scheduleError: String? = null
+    private var schedulePushBlocked = false
     private var lastSyncAt: Instant? = null
     private var lastError: String? = null
 
@@ -193,6 +204,9 @@ class SyncService private constructor() {
 
     /** Grup dersleri sunucuya yazılamadıysa açıklayıcı hata. */
     val groupSubjectsError: String? get() = if (inGroup) subjectsError else null
+
+    /** Grup ders programı sunucuya yazılamadıysa açıklayıcı hata. */
+    val groupScheduleError: String? get() = if (inGroup) scheduleError else null
     val memberCount: Int get() = if (inGroup) (if (members.isEmpty()) 1 else members.size) else 0
 
     /** Gruptaki diğer kişilerin adları. */
@@ -324,6 +338,7 @@ class SyncService private constructor() {
         this.store = store
         store.onLocalMutation = { requestSync() }
         store.onGroupHomeworkDeleted = { recordDeleted(it) }
+        ScheduleStore.instance.onLocalMutation = { requestSync() }
     }
 
     /** Uygulama açılışında çağrılır: gruptaysak periyodik senkronizasyonu başlatır. */
@@ -617,6 +632,8 @@ class SyncService private constructor() {
         customSubjects = emptyList()
         subjectsError = null
         subjectsPushBlocked = false
+        scheduleError = null
+        schedulePushBlocked = false
         lastError = null
         save()
         startPolling()
@@ -676,6 +693,8 @@ class SyncService private constructor() {
         customSubjects = mergeGroupSubjects(emptyList(), remoteSubjects)
         subjectsError = null
         subjectsPushBlocked = false
+        scheduleError = null
+        schedulePushBlocked = false
         lastError = null
         save()
         startPolling()
@@ -718,6 +737,8 @@ class SyncService private constructor() {
         customSubjects = emptyList()
         subjectsError = null
         subjectsPushBlocked = false
+        scheduleError = null
+        schedulePushBlocked = false
         lastError = null
         save()
         store?.removeGroupHomeworks(code)
@@ -840,6 +861,25 @@ class SyncService private constructor() {
             }
             tombstones = result.tombstones
 
+            // Ortak ders programı: gruptaki herkesin programı tek listede birleşir.
+            val scheduleStore = ScheduleStore.instance
+            val scheduleResult = mergeGroupItems(
+                localItems = scheduleStore.exportSyncItems(),
+                remoteItems = doc.schedule,
+                localTombstones = scheduleStore.syncTombstones,
+            )
+            if (scheduleResult.toAdd.isNotEmpty() || scheduleResult.toUpdate.isNotEmpty() ||
+                scheduleResult.toDeleteIds.isNotEmpty() || scheduleResult.tombstones != scheduleStore.syncTombstones
+            ) {
+                scheduleStore.applySyncMerge(
+                    add = scheduleResult.toAdd,
+                    update = scheduleResult.toUpdate,
+                    deleteIds = scheduleResult.toDeleteIds,
+                    tombstones = scheduleResult.tombstones,
+                )
+            }
+            val scheduleJson = if (scheduleResult.pushNeeded) JsonArray(scheduleResult.toPush).toString() else null
+
             val mergedSubjects = mergeGroupSubjects(customSubjects, doc.subjects)
             val subjectsChangedLocally = mergedSubjects != customSubjects
             val subjectsNeedPatch = mergedSubjects != doc.subjects
@@ -863,11 +903,16 @@ class SyncService private constructor() {
             val itemsJson = if (result.pushNeeded) JsonArray(result.toPush).toString() else null
             val membershipOrItemsDirty = membershipDirty || itemsJson != null
             val trySubjectsPatch = subjectsNeedPatch && !subjectsPushBlocked
+            val trySchedulePatch = scheduleJson != null && !schedulePushBlocked
 
-            if (!trySubjectsPatch && !membershipOrItemsDirty) {
+            if (!trySubjectsPatch && !trySchedulePatch && !membershipOrItemsDirty) {
                 if (!subjectsNeedPatch) {
                     subjectsError = null
                     subjectsPushBlocked = false
+                }
+                if (scheduleJson == null) {
+                    scheduleError = null
+                    schedulePushBlocked = false
                 }
                 return
             }
@@ -881,13 +926,35 @@ class SyncService private constructor() {
                     updateTime = patched.stringOrNull("updateTime") ?: updateTime
                     subjectsError = null
                     subjectsPushBlocked = false
-                    if (!membershipOrItemsDirty) return
+                    if (!membershipOrItemsDirty && !trySchedulePatch) return
                 } catch (e: HttpFailure) {
                     if (isPreconditionFailed(e) && attempt < 2) continue
                     if (isPermissionDenied(e)) {
                         subjectsPushBlocked = true
                         subjectsError = "Grup dersleri sunucuya kaydedilemedi. " +
                             "Firebase güvenlik kuralları \"subjects\" alanına izin vermiyor olabilir."
+                    } else {
+                        throw e
+                    }
+                }
+            }
+
+            if (trySchedulePatch && scheduleJson != null) {
+                try {
+                    val patched = authed { headers ->
+                        patchGroup(headers, code, updateTime, scheduleJson = scheduleJson)
+                    }
+                    updateTime = patched.stringOrNull("updateTime") ?: updateTime
+                    scheduleError = null
+                    schedulePushBlocked = false
+                    if (!membershipOrItemsDirty) return
+                } catch (e: HttpFailure) {
+                    if (isPreconditionFailed(e) && attempt < 2) continue
+                    if (isPermissionDenied(e)) {
+                        schedulePushBlocked = true
+                        scheduleError = "Grup ders programı sunucuya kaydedilemedi. " +
+                            "Firebase güvenlik kuralları \"scheduleJson\" alanına izin vermiyor olabilir " +
+                            "(güncel firestore.rules dosyasını Firebase Konsolu'ndan yayınla)."
                     } else {
                         throw e
                     }
@@ -1086,6 +1153,7 @@ class SyncService private constructor() {
             names = readStringMap(fields["names"]),
             itemsJson = readString(fields["itemsJson"]),
             subjects = readStringArray(fields["subjects"]),
+            scheduleJson = readString(fields["scheduleJson"]),
             updateTime = data.stringOrNull("updateTime") ?: "",
         )
     }
@@ -1098,6 +1166,7 @@ class SyncService private constructor() {
         names: Map<String, String>? = null,
         itemsJson: String? = null,
         subjects: List<String>? = null,
+        scheduleJson: String? = null,
     ): JsonObject {
         val masks = ArrayList<String>()
         val fields = LinkedHashMap<String, JsonElement>()
@@ -1116,6 +1185,10 @@ class SyncService private constructor() {
         if (subjects != null) {
             masks.add("subjects")
             fields["subjects"] = encodeStringArray(subjects)
+        }
+        if (scheduleJson != null) {
+            masks.add("scheduleJson")
+            fields["scheduleJson"] = buildJsonObject { put("stringValue", scheduleJson) }
         }
         val params = ArrayList<String>()
         params.add("currentDocument.updateTime=${encodeQuery(updateTime)}")

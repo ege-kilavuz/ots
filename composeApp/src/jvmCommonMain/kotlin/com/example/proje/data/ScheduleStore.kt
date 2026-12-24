@@ -4,13 +4,14 @@ import androidx.compose.runtime.mutableStateOf
 import com.example.proje.model.LessonSlot
 import com.example.proje.platform.AppPaths
 import com.example.proje.service.autoDueDateForSubject
+import com.example.proje.service.kMaxTombstones
 import com.example.proje.service.lessonSubjectKey
 import com.example.proje.service.nextLessonDate
 import com.example.proje.service.sortLessonSlots
 import com.example.proje.service.slotsForDay
 import com.example.proje.service.validateLessonSlot
 import com.example.proje.util.arrayOrNull
-import com.example.proje.util.intOrNull
+import com.example.proje.util.isoMillis
 import com.example.proje.util.stringOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -20,13 +21,16 @@ import kotlinx.serialization.json.put
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.time.Instant
 import java.time.LocalDate
 
 /**
  * Haftalık ders programının cihazdaki kaynağı (schedule.json).
  *
- * Ders programı sayesinde ödev eklerken ders adı seçildiğinde teslim tarihi
- * otomatik olarak o dersin bir sonraki gününe ayarlanır.
+ * Aynı ders haftada birden fazla güne ve/veya aynı gün birden fazla saate
+ * eklenebilir. Eşleşme grubundayken program gruptaki herkesle eşitlenir:
+ * silinen kayıtlar [syncTombstones] içinde tutulur, ekleme/güncelleme/silme
+ * işlemleri [onLocalMutation] ile senkronizasyona haber verilir.
  */
 class ScheduleStore private constructor() {
     companion object {
@@ -40,6 +44,16 @@ class ScheduleStore private constructor() {
     private var loaded = false
     val isLoaded: Boolean get() = loaded
 
+    /** Yerel bir değişiklik olduğunda çağrılır (eşleşme servisi bunu kullanır). */
+    var onLocalMutation: (() -> Unit)? = null
+
+    /** Eşleşme grubunda silinen ders kayıtlarının kimlikleri (id -> ISO zaman). */
+    private var deleted: Map<String, String> = emptyMap()
+    val syncTombstones: Map<String, String> get() {
+        ensureLoaded()
+        return deleted
+    }
+
     private val file: File get() = File(AppPaths.root, "schedule.json")
 
     private fun bump() {
@@ -48,6 +62,16 @@ class ScheduleStore private constructor() {
 
     private fun ensureLoaded() {
         if (!loaded) load()
+    }
+
+    private fun readStringMap(value: kotlinx.serialization.json.JsonElement?): Map<String, String> {
+        val obj = value as? JsonObject ?: return emptyMap()
+        val result = LinkedHashMap<String, String>()
+        for ((k, v) in obj) {
+            val text = v.toString().trim('"')
+            if (text.isNotEmpty() && text != "null") result[k] = text
+        }
+        return result
     }
 
     /** Kayıtlı ders programını okur (uygulama açılışında bir kez çağrılır). */
@@ -68,6 +92,8 @@ class ScheduleStore private constructor() {
                         // Aynı gün/saatte mükerrer kayıt varsa (bozuk dosya) ilkini tut.
                         dedupeInPlace()
                     }
+                    deleted = readStringMap(data?.get("tombstones"))
+                    pruneTombstones()
                 }
             }
         } catch (e: Exception) {
@@ -85,12 +111,21 @@ class ScheduleStore private constructor() {
         }
     }
 
+    private fun pruneTombstones() {
+        if (deleted.size <= kMaxTombstones) return
+        val entries = deleted.entries.sortedByDescending { it.value }.take(kMaxTombstones)
+        val map = LinkedHashMap<String, String>()
+        for (e in entries) map[e.key] = e.value
+        deleted = map
+    }
+
     private fun persist() {
         try {
             AppPaths.root.mkdirs()
             val data = buildJsonObject {
-                put("version", 1)
+                put("version", 2)
                 put("slots", buildJsonArray { sortLessonSlots(items).forEach { add(it.toJson()) } })
+                put("tombstones", buildJsonObject { deleted.forEach { (k, v) -> put(k, v) } })
             }.toString()
             val target = file
             val temp = File(AppPaths.root, "schedule.json.tmp")
@@ -107,6 +142,16 @@ class ScheduleStore private constructor() {
             }
         } catch (e: Exception) {
             println("ÖTS: Ders programı kaydedilemedi: $e")
+        }
+    }
+
+    private fun commit() {
+        persist()
+        bump()
+        try {
+            onLocalMutation?.invoke()
+        } catch (e: Exception) {
+            println("ÖTS: Ders programı değişiklik bildirimi hata verdi: $e")
         }
     }
 
@@ -134,35 +179,49 @@ class ScheduleStore private constructor() {
         return result
     }
 
+    private fun normalize(candidate: LessonSlot): LessonSlot = candidate.copy(
+        subject = candidate.subject.trim().replace(Regex("\\s+"), " "),
+        room = candidate.room.trim(),
+    )
+
     /**
-     * Yeni ders ekler. Başarılıysa null, değilse kullanıcıya gösterilecek hata mesajını döndürür.
+     * Yeni ders(ler) ekler. Aynı ders için birden fazla saat (ör. blok ders) tek seferde
+     * eklenebilir; tümü birlikte doğrulanır, biri çakışırsa hiçbiri eklenmez.
+     * Başarılıysa null, değilse kullanıcıya gösterilecek hata mesajını döndürür.
      */
-    fun add(candidate: LessonSlot): String? {
+    fun addMany(candidates: List<LessonSlot>): String? {
         ensureLoaded()
-        val normalized = candidate.copy(
-            subject = candidate.subject.trim().replace(Regex("\\s+"), " "),
-            room = candidate.room.trim(),
-        )
-        validateLessonSlot(items, normalized, ignoreId = null)?.let { return it }
-        items.add(normalized)
-        persist()
-        bump()
+        if (candidates.isEmpty()) return "Eklenecek ders yok."
+        val now = Instant.now()
+        val working = items.toMutableList()
+        for (candidate in candidates) {
+            val normalized = normalize(candidate).copy(updatedAt = now)
+            validateLessonSlot(working, normalized, ignoreId = null)?.let { return it }
+            working.add(normalized)
+        }
+        items.clear()
+        items.addAll(working)
+        // Yeni eklenen kimlikler varsa (silinmiş aynı kimlik) silme kaydından çıkar.
+        val addedIds = candidates.map { it.id }.toSet()
+        if (deleted.keys.any { it in addedIds }) {
+            deleted = deleted.filterKeys { it !in addedIds }
+        }
+        commit()
         return null
     }
+
+    /** Tek ders ekler. Başarılıysa null, değilse hata mesajını döndürür. */
+    fun add(candidate: LessonSlot): String? = addMany(listOf(candidate))
 
     /** Var olan dersi günceller. Başarılıysa null, değilse hata mesajını döndürür. */
     fun update(candidate: LessonSlot): String? {
         ensureLoaded()
         val index = items.indexOfFirst { it.id == candidate.id }
         if (index < 0) return "Ders bulunamadı; silinmiş olabilir."
-        val normalized = candidate.copy(
-            subject = candidate.subject.trim().replace(Regex("\\s+"), " "),
-            room = candidate.room.trim(),
-        )
+        val normalized = normalize(candidate).copy(updatedAt = Instant.now())
         validateLessonSlot(items, normalized, ignoreId = candidate.id)?.let { return it }
         items[index] = normalized
-        persist()
-        bump()
+        commit()
         return null
     }
 
@@ -170,14 +229,77 @@ class ScheduleStore private constructor() {
         ensureLoaded()
         val removed = items.removeAll { it.id == id }
         if (!removed) return
-        persist()
-        bump()
+        deleted = deleted + (id to isoMillis(Instant.now()))
+        pruneTombstones()
+        commit()
     }
 
     fun clear() {
         ensureLoaded()
         if (items.isEmpty()) return
+        val now = isoMillis(Instant.now())
+        val map = LinkedHashMap(deleted)
+        for (slot in items) map[slot.id] = now
+        deleted = map
+        pruneTombstones()
         items.clear()
+        commit()
+    }
+
+    // ------------------------------------------------------ Eşleşme senkronizasyonu
+
+    /** Eşleşme grubuna gönderilecek canlı ders kayıtları (JSON). */
+    fun exportSyncItems(): List<JsonObject> {
+        ensureLoaded()
+        versionState.value
+        return sortLessonSlots(items).map { it.toJson() }
+    }
+
+    /**
+     * Sunucudan gelen birleştirme sonucunu uygular: yeni kayıtları ekler, daha yeni
+     * olanları günceller, silinenleri kaldırır ve silme kayıtlarını günceller.
+     */
+    fun applySyncMerge(
+        add: List<JsonObject>,
+        update: List<JsonObject>,
+        deleteIds: List<String>,
+        tombstones: Map<String, String>,
+    ) {
+        ensureLoaded()
+        var changed = false
+
+        for (id in deleteIds) {
+            if (items.removeAll { it.id == id }) changed = true
+        }
+
+        val updateById = HashMap<String, JsonObject>()
+        for (item in update) {
+            val id = item.stringOrNull("id")
+            if (!id.isNullOrEmpty()) updateById[id] = item
+        }
+        if (updateById.isNotEmpty()) {
+            for (i in items.indices) {
+                val remote = updateById[items[i].id] ?: continue
+                val parsed = LessonSlot.fromJson(remote) ?: continue
+                items[i] = parsed
+                changed = true
+            }
+        }
+
+        for (item in add) {
+            val parsed = LessonSlot.fromJson(item) ?: continue
+            if (items.any { it.id == parsed.id }) continue
+            if (deleted.containsKey(parsed.id)) continue
+            items.add(parsed)
+            changed = true
+        }
+
+        if (deleted != tombstones) {
+            deleted = tombstones
+            changed = true
+        }
+        if (!changed) return
+        dedupeInPlace()
         persist()
         bump()
     }
@@ -196,6 +318,7 @@ class ScheduleStore private constructor() {
     /** Testlerde depoyu sıfırdan yüklemek için. */
     fun resetForTests() {
         items.clear()
+        deleted = emptyMap()
         loaded = false
         versionState.value++
     }

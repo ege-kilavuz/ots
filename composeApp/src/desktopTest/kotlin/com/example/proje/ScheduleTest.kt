@@ -6,6 +6,7 @@ import com.example.proje.model.kMaxLessonPeriod
 import com.example.proje.platform.AppPaths
 import com.example.proje.service.autoDueDateForSubject
 import com.example.proje.service.lessonDaysLabel
+import com.example.proje.service.mergeGroupItems
 import com.example.proje.service.nextLessonDate
 import com.example.proje.service.normalizeLessonSubject
 import com.example.proje.service.parseQuickAdd
@@ -13,7 +14,12 @@ import com.example.proje.service.resolveQuickAddDueDate
 import com.example.proje.service.slotsForDay
 import com.example.proje.service.slotsForSubject
 import com.example.proje.service.validateLessonSlot
+import com.example.proje.util.isoMillis
+import com.example.proje.util.stringOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.nio.file.Files
+import java.time.Instant
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -200,5 +206,133 @@ class ScheduleTest {
 
         ScheduleStore.instance.clear()
         assertTrue(ScheduleStore.instance.isEmpty)
+    }
+
+    @Test
+    fun addManyAddsBlockPeriodsAtomicallyAndAllowsSameSubjectAtMultiplePeriods() {
+        val dir = Files.createTempDirectory("ots-schedule-block").toFile()
+        AppPaths.setRoot(dir)
+        ScheduleStore.instance.resetForTests()
+        ScheduleStore.instance.load()
+
+        // Aynı ders Pazartesi 1., 2. ve 3. saatte tek seferde eklenir (blok ders).
+        val block = listOf(
+            LessonSlot("p1", dayOfWeek = 1, period = 1, subject = "Matematik", room = "A-101"),
+            LessonSlot("p2", dayOfWeek = 1, period = 2, subject = "Matematik", room = "A-101"),
+            LessonSlot("p3", dayOfWeek = 1, period = 3, subject = "Matematik", room = "A-101"),
+        )
+        assertNull(ScheduleStore.instance.addMany(block))
+        assertEquals(listOf(1, 2, 3), ScheduleStore.instance.forDay(1).map { it.period })
+        assertTrue(ScheduleStore.instance.all.all { it.updatedAt > java.time.Instant.EPOCH })
+
+        // Aynı ders başka bir güne de eklenebilir.
+        assertNull(ScheduleStore.instance.add(LessonSlot("p4", dayOfWeek = 3, period = 1, subject = "Matematik")))
+        assertEquals("Pazartesi, Çarşamba", lessonDaysLabel(ScheduleStore.instance.all, "Matematik"))
+        // Aynı gün içinde birden fazla saatte olsa da sonraki ders günü Çarşamba'dır.
+        assertEquals(wednesday, ScheduleStore.instance.suggestedDueDate("Matematik", monday))
+
+        // Bir tanesi bile çakışırsa hiçbiri eklenmez.
+        val conflicting = listOf(
+            LessonSlot("q1", dayOfWeek = 1, period = 4, subject = "Fizik"),
+            LessonSlot("q2", dayOfWeek = 1, period = 5, subject = "Kimya"),
+            LessonSlot("q3", dayOfWeek = 1, period = 2, subject = "Biyoloji"), // 2. saat Matematik dolu
+        )
+        val error = ScheduleStore.instance.addMany(conflicting)
+        assertNotNull(error)
+        assertTrue(error.contains("Matematik"))
+        assertEquals(4, ScheduleStore.instance.all.size)
+        assertTrue(ScheduleStore.instance.forDay(1).none { it.subject == "Fizik" || it.subject == "Kimya" })
+
+        // Saat dolu olsa bile aynı dersin farklı saati eklenebilir.
+        assertNull(ScheduleStore.instance.add(LessonSlot("p5", dayOfWeek = 1, period = 5, subject = "Matematik")))
+        assertEquals(5, ScheduleStore.instance.all.size)
+    }
+
+    @Test
+    fun groupScheduleMergePicksNewestAndHonoursTombstones() {
+        val base = Instant.parse("2026-12-24T09:00:00Z")
+        // Yerel kayıtlar: "a" yerelde daha yeni, "b" sunucuda daha yeni, "d" yerelde var ama sunucuda silinmiş.
+        val localItems = listOf(
+            LessonSlot("a", dayOfWeek = 1, period = 1, subject = "Matematik", room = "Yeni", updatedAt = base.plusSeconds(120)).toJson(),
+            LessonSlot("b", dayOfWeek = 2, period = 2, subject = "Fizik", updatedAt = base).toJson(),
+            LessonSlot("d", dayOfWeek = 4, period = 1, subject = "Tarih", updatedAt = base).toJson(),
+        )
+        // Sunucu kayıtları: "a" eski, "b" yeni, "c" yeni ders, "d" silme kaydı.
+        val remoteItems = listOf(
+            LessonSlot("a", dayOfWeek = 1, period = 1, subject = "Matematik", room = "Eski", updatedAt = base).toJson(),
+            LessonSlot("b", dayOfWeek = 2, period = 2, subject = "Fizik", updatedAt = base.plusSeconds(60)).toJson(),
+            LessonSlot("c", dayOfWeek = 5, period = 3, subject = "Kimya", updatedAt = base).toJson(),
+            buildJsonObject {
+                put("id", "d")
+                put("deleted", true)
+                put("updatedAt", isoMillis(base.plusSeconds(30)))
+            },
+        )
+        val result = mergeGroupItems(localItems = localItems, remoteItems = remoteItems, localTombstones = emptyMap())
+
+        // a yerelde daha yeni: güncellenmemeli, sunucuya yerel sürüm yazılmalı.
+        assertTrue(result.toUpdate.none { it.stringOrNull("id") == "a" })
+        // b sunucuda daha yeni: güncellenmeli.
+        assertEquals(listOf("b"), result.toUpdate.map { it.stringOrNull("id") })
+        // c sadece sunucuda: eklenmeli.
+        assertEquals(listOf("c"), result.toAdd.map { it.stringOrNull("id") })
+        // d silinmeli ve silme kaydı tutulmalı.
+        assertEquals(listOf("d"), result.toDeleteIds)
+        assertTrue(result.tombstones.containsKey("d"))
+        // Sunucu listesi birleşik listeyle aynı değil, yazma gerekli.
+        assertTrue(result.pushNeeded)
+        // Sunucuya yazılacak listede a'nın yerel ("Yeni") sürümü ve b'nin yeni sürümü bulunur.
+        val pushedA = result.toPush.first { it.stringOrNull("id") == "a" }
+        assertEquals("Yeni", pushedA.stringOrNull("room"))
+        assertTrue(result.toPush.any { it.stringOrNull("id") == "d" && it.stringOrNull("deleted") == null && it["deleted"].toString() == "true" })
+    }
+
+    @Test
+    fun scheduleStoreAppliesGroupSyncAndPersistsTombstones() {
+        val dir = Files.createTempDirectory("ots-schedule-sync").toFile()
+        AppPaths.setRoot(dir)
+        ScheduleStore.instance.resetForTests()
+        ScheduleStore.instance.load()
+
+        val t0 = Instant.parse("2026-12-24T09:00:00Z")
+        ScheduleStore.instance.addMany(
+            listOf(
+                LessonSlot("a", dayOfWeek = 1, period = 1, subject = "Matematik"),
+                LessonSlot("b", dayOfWeek = 2, period = 2, subject = "Fizik"),
+            ),
+        )
+        ScheduleStore.instance.remove("b")
+        assertTrue(ScheduleStore.instance.syncTombstones.containsKey("b"))
+
+        // Sunucudan: a güncellenir, c eklenir, b zaten silinmiş kalır (silme kaydı sunucuda da olur).
+        ScheduleStore.instance.applySyncMerge(
+            add = listOf(LessonSlot("c", dayOfWeek = 5, period = 3, subject = "Kimya", updatedAt = t0).toJson()),
+            update = listOf(LessonSlot("a", dayOfWeek = 1, period = 1, subject = "Geometri", room = "B-2", updatedAt = t0.plusSeconds(60)).toJson()),
+            deleteIds = emptyList(),
+            tombstones = ScheduleStore.instance.syncTombstones,
+        )
+        val all = ScheduleStore.instance.all
+        assertEquals(setOf("a", "c"), all.map { it.id }.toSet())
+        val a = all.first { it.id == "a" }
+        assertEquals("Geometri", a.subject)
+        assertEquals("B-2", a.room)
+        assertEquals(t0.plusSeconds(60), a.updatedAt)
+
+        // Sunucuda başka bir cihaz "c"yi silmiş: yerelde de kaldırılır ve silme kaydı eklenir.
+        ScheduleStore.instance.applySyncMerge(
+            add = emptyList(),
+            update = emptyList(),
+            deleteIds = listOf("c"),
+            tombstones = mapOf("b" to "2026-12-24T09:00:00.000Z", "c" to "2026-12-24T09:05:00.000Z"),
+        )
+        assertEquals(listOf("a"), ScheduleStore.instance.all.map { it.id })
+        assertEquals(setOf("b", "c"), ScheduleStore.instance.syncTombstones.keys)
+
+        // Kalıcılık: silme kayıtları ve güncel ders yeniden yüklemede korunur.
+        ScheduleStore.instance.resetForTests()
+        ScheduleStore.instance.load()
+        assertEquals(listOf("a"), ScheduleStore.instance.all.map { it.id })
+        assertEquals("Geometri", ScheduleStore.instance.all.single().subject)
+        assertEquals(setOf("b", "c"), ScheduleStore.instance.syncTombstones.keys)
     }
 }
