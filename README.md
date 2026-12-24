@@ -33,7 +33,7 @@ Android telefon ve Windows bilgisayarda aynı kod tabanıyla çalışır.
 - Kotlin 2.1 + Compose Multiplatform (Android ve Desktop/JVM) - Material 3 arayüz
 - kotlinx.serialization - JSON veri saklama ve senkronizasyon biçimi
 - OkHttp - Firebase REST API üzerinden eşleşme senkronizasyonu ve hesap yedeklemesi (Firebase Authentication + Cloud Firestore) ve GitHub Releases API üzerinden uygulama içi güncelleme denetimi/indirme
-- GitHub Actions - her push/PR'da masaüstü testleri ve Android debug derlemesi; `main` dalına her push'ta sürüm otomatik ilerletilip kararlı debug APK yayınlanır
+- GitHub Actions - her push/PR'da masaüstü testleri, Android debug ve R8 ile karıştırılmış sürüm derlemesi; `main` dalına her push'ta sürüm otomatik ilerletilip kararlı, R8 ile küçültülmüş/karıştırılmış APK yayınlanır
 - Android: AlarmManager + NotificationManager (yerel bildirimler, günlük özet, erteleme), AppWidget (ana ekran widget'ı), ActivityResult (galeri/kamera, dosya seçme/kaydetme, konuşma tanıma), ML Kit metin tanıma, ZXing (QR kod üretme/okuma), FileProvider (fotoğraf ve güncelleme APK'sı)
 - Masaüstü: Swing/JFileChooser (fotoğraf/QR resmi seçimi), AWT panosu, Desktop.browse
 
@@ -150,15 +150,16 @@ Sürüm bilgileri şu iki dosyada tutulur ve iş akışı tarafından otomatik g
 
 `.github/workflows/build.yml` iş akışı:
 
-- Pull request ve manuel çalıştırmada (`workflow_dispatch`): `:composeApp:desktopTest` ve `:composeApp:assembleDebug` çalışır; debug APK artifact olarak yüklenir. Sürüm değiştirilmez, release oluşturulmaz.
+- Pull request ve manuel çalıştırmada (`workflow_dispatch`): `:composeApp:desktopTest`, `:composeApp:assembleDebug` ve `:composeApp:assembleRelease` çalışır; debug ve R8 ile karıştırılmış sürüm APK'ları artifact olarak yüklenir. Sürüm değiştirilmez, release oluşturulmaz.
 - `main` dalına yapılan her push sonrasında `.github/scripts/bump_version.py` çalışır:
   - En son **kararlı** GitHub Release etiketi (`/releases/latest`, örn. `v1.0.2`) kaynak koddaki `versionName` ile sayısal olarak karşılaştırılır.
   - Kaynak sürüm en son sürümle aynıysa (ya da daha eskiyse) yama numarası 1 artırılır (`1.0.2` → `1.0.3`) ve `versionCode` 1 artırılır; beş alan birlikte güncellenir.
   - Yeni sürüm `Sürüm X.Y.Z (versionCode N) [skip ci]` mesajıyla `main` dalına commit'lenip push edilir. `[skip ci]` ve `GITHUB_TOKEN` sayesinde bu commit yeni bir iş akışı tetiklemez.
   - Kaynak sürüm elle en son sürümden ileriye yükseltilmişse (örn. `1.0.4` > `v1.0.2`) sürüm değiştirilmez.
-- Ardından testler ve Android debug derlemesi güncel sürümle çalışır; başarılıysa `v<versionName>` etiketiyle **kararlı (pre-release olmayan)** GitHub Release oluşturulur ve `OTS-<versionName>-debug.apk` eklenir. Aynı sürüm etiketi zaten varsa APK ve sürüm notları güncellenir.
-- Kararlı release'ler uygulama içi güncelleme ekranında (`/releases/latest`) görünür; Android'de yeni APK indirilip kurulum ekranı açılabilir.
-- Tüm debug/CI APK'ları `signing/ots-ci-update.jks` içindeki sabit güncelleme anahtarıyla imzalanır; böylece yeni sürüm eskisinin üzerine doğrudan kurulabilir. Bu anahtar yalnızca herkese açık debug güncellemeleri içindir, mağaza sürümü için kullanılmamalıdır.
+- Ardından testler, Android debug derlemesi ve Android sürüm (release) derlemesi güncel sürümle çalışır; başarılıysa `v<versionName>` etiketiyle **kararlı (pre-release olmayan)** GitHub Release oluşturulur ve `OTS-<versionName>-release.apk` eklenir. Aynı sürüm etiketi zaten varsa APK ve sürüm notları güncellenir.
+- Yayınlanan APK `assembleRelease` ile üretilir: R8 **küçültme, kaynak daraltma, optimizasyon, sınıf/metot adı karıştırma, tek kısa pakete taşıma** (`repackageclasses`) ve kaynak dosya adı gizleme uygulanır; `debuggable` kapalıdır. Böylece APK'nın tersine mühendislikle açılması ve okunması önemli ölçüde zorlaştırılır. İlgili kurallar `composeApp/proguard-rules.pro` içindedir; yalnızca `AndroidManifest` üzerinden yansımayla oluşturulan giriş bileşenleri korunur.
+- Kararlı release'ler uygulama içi güncelleme ekranında (`/releases/latest`) görünür; Android'de yeni APK indirilip kurulum ekranı açılabilir. Güncelleme ekranı APK seçerken adında `release` geçen dosyayı önceliklendirir; eski sürümler yeni APK'ya sorunsuz geçer.
+- Tüm CI APK'ları (debug ve release) `signing/ots-ci-update.jks` içindeki sabit güncelleme anahtarıyla imzalanır; böylece yeni sürüm eskisinin üzerine doğrudan kurulabilir. Bu anahtar yalnızca herkese açık güncellemeler içindir, mağaza sürümü için kullanılmamalıdır.
 - Sabit imzalı ilk sürümden önce farklı bir debug anahtarıyla kurulmuş bir APK varsa Android "Uygulama yüklenmedi" der; uygulamayı bir kez kaldırıp yeni APK'yı kurmak gerekir. Sonraki güncellemeler doğrudan yüklenir. Uygulama içi güncelleme ekranı imza uyuşmazlığını önceden denetleyip açıklayıcı bir mesaj gösterir.
 
 ### PR'ların otomatik birleştirilmesi
@@ -169,7 +170,7 @@ Sürüm bilgileri şu iki dosyada tutulur ve iş akışı tarafından otomatik g
 - Yalnızca şu koşulları sağlayan PR'lar birleştirilir: yazar `ege-kilavuz`, kaynak depo `ege-kilavuz/ots`, hedef dal `main`, PR açık ve taslak değil, çakışma yok ve tüm kontroller başarılı (ya da atlanmış).
 - Kontrol başarısızsa, PR başka biri tarafından açıldıysa ya da başka bir depodan geldiyse iş akışı hiçbir şey yapmaz; bu PR'lar eskisi gibi insan incelemesi bekler.
 - Fork PR'larında GitHub çalışma kaydında PR numarası boş geldiği için PR, baş commit SHA'sı (yedek olarak fork'taki kaynak dal adı) üzerinden açık PR'lar arasından bulunur.
-- Birleştirme `squash` yöntemiyle yapılır. `workflow_dispatch` ile bir PR numarası verilerek elle de tetiklenebilir.
+- Birleştirme `squash` yöntemiyle yapılır. `GITHUB_TOKEN` ile yapılan birleştirmenin `push` iş akışını tetiklememesi nedeniyle iş akışı, birleştirmeden hemen sonra `Derleme, Sürüm ve Yayın` iş akışını `workflow_dispatch` ile kendisi başlatır; böylece sürüm artırma ve APK yayını otomatik merge sonrasında da çalışır. `workflow_dispatch` ile bir PR numarası verilerek elle de tetiklenebilir.
 
 ## Geliştirme
 
