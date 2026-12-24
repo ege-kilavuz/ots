@@ -11,7 +11,8 @@ Android telefon ve Windows bilgisayarda aynı kod tabanıyla çalışır.
 - **Ödev listesi:** Gecikmiş, Bugün, Önümüzdeki 7 Gün, Daha Sonra ve Tamamlananlar bölümleri; Tümü / Bugün / Gecikmiş / Bu hafta / Yüksek öncelik hızlı filtre çipleri ve Türkçe harf duyarlı olmayan arama. Gecikmiş veya bugün teslim edilecek ödevler karttan tek dokunuşla "Bugüne al" ya da "Yarına ertele" ile taşınabilir (hatırlatıcılar otomatik yeniden planlanır). Ödev tamamlanınca kısa bir tebrik mesajı ve konfeti gösterilir; "Canlı efektler" kapalıysa animasyon atlanır.
 - **Hatırlatıcılar:** Her ödev için teslim tarihinden önce istediğin gün ve saatte yerel bildirim planlanır (varsayılan: 1 gün önce 19:00 ve teslim günü 09:00). Gecikmiş ödevler ve tamamlananlar için bildirim planlanmaz.
 - **Eşleşme (ortak ödev):** Arkadaşınla 6 karakterlik bir kodla aynı gruba katılırsın (grup oluşturmak ya da katılmak için hesap açıp giriş yapmak gerekir). Grup ekranında kodun **QR kodu** da gösterilir; arkadaşın Android'de kamerayla okutarak ya da masaüstünde QR içeren bir resmi seçerek tek dokunuşla katılabilir. "Eşleşme Ödevi Ekle" ile eklenen ödev gruptaki herkesin takvimine ve listesine düşer; yapılan düzenleme ve silmeler de eşitlenir. "Ödev Ekle" ile eklenenler sadece kendi cihazında kalır.
-- **Haftalık ders programı:** İstatistik ve Ayarlar ekranından ya da ödev formundaki "Ders programı" düğmesinden haftalık ders programı girilir (gün, ders saati 1–12, ders adı, isteğe bağlı derslik). Aynı gün ve saatte ikinci bir derse izin verilmez. Ödev eklerken ders adı seçildiğinde **teslim tarihi otomatik olarak o dersin bir sonraki gününe** ayarlanır (bugünden sonraki ilk ders günü; takvimden ileri bir gün seçilerek açıldıysa o gün ya da sonraki ders günü). Hızlı eklemede metinde açık tarih yoksa yine ders programındaki sonraki ders günü kullanılır. Program takvimde seçili günün altında da görünür.
+- **Haftalık ders programı:** İstatistik ve Ayarlar ekranından ya da ödev formundaki "Ders programı" düğmesinden haftalık ders programı girilir (gün, ders saati 1–12, ders adı, isteğe bağlı derslik). Bir ders haftada birden fazla güne ve/veya aynı gün birden fazla saate eklenebilir; ders eklerken birden fazla saat seçilerek blok dersler tek seferde girilebilir. Aynı gün ve saatte farklı bir derse izin verilmez. Ödev eklerken ders adı seçildiğinde **teslim tarihi otomatik olarak o dersin bir sonraki gününe** ayarlanır (bugünden sonraki ilk ders günü; takvimden ileri bir gün seçilerek açıldıysa o gün ya da sonraki ders günü). Hızlı eklemede metinde açık tarih yoksa yine ders programındaki sonraki ders günü kullanılır. Program takvimde seçili günün altında da görünür.
+- **Ortak ders programı (eşleşme):** Eşleşme grubundayken ders programı gruptaki herkesle eşitlenir (`groups/{code}` belgesindeki `scheduleJson` alanı). Bir arkadaşının eklediği, düzenlediği ya da sildiği ders diğerlerine de yansır; silme kayıtlarıyla (tombstone) ve `updatedAt` ile son değişiklik kazanır. Böylece gruptaki arkadaşlar ödev eklerken aynı ders programından aynı teslim tarihi önerisini alır. Grup ekranında "Ortak ders programı" kartı bugünkü dersleri ve programdaki ders sayısını gösterir.
 - **Gruba özel dersler:** Maarif Modeli ders listesinde olmayan bir dersi, eşleşme grubunun ders listesine ekleyebilirsin. Eklenen ders gruptaki herkesin "Ödev Ekle" formunda öneri olarak görünür.
 - **Uygulama içi güncelleme:** Üst çubuktaki güncelleme simgesiyle açılan ekrandan GitHub'da yayınlanan yeni sürümler denetlenir. Güncelleme kaynağı olarak ana depo (`mustafacetinkol7070/ots`) ya da fork (`ege-kilavuz/ots`) seçilebilir; seçim cihazda `update.json` içinde saklanır. Android'de yeni APK indirilip kurulum ekranı açılır; masaüstünde sürüm sayfası açılır.
 - **Hesap ve bulut yedekleme:** Eşleşme sekmesinden e-posta ve şifreyle hesap oluşturulur ya da giriş yapılır. Kişisel ödevler, silme kayıtları ve eşleşme grubu bilgisi hesaba bağlı olarak Firestore'da yedeklenir; telefon ile bilgisayarda aynı hesapla giriş yapınca ödevler ve eşleşme geri gelir, uygulama silinip yeniden kurulsa da veriler kaybolmaz. Fotoğraflar cihazda kalır.
@@ -77,7 +78,7 @@ service cloud.firestore {
       allow read: if request.auth != null && code.matches('^[A-Z2-9]{6}$');
       allow create, update: if request.auth != null
         && code.matches('^[A-Z2-9]{6}$')
-        && request.resource.data.keys().hasOnly(['members', 'names', 'itemsJson', 'subjects'])
+        && request.resource.data.keys().hasOnly(['members', 'names', 'itemsJson', 'subjects', 'scheduleJson'])
         && request.resource.data.members is list
         && request.resource.data.members.size() <= 10
         && request.resource.data.names is map
@@ -86,7 +87,10 @@ service cloud.firestore {
         && request.resource.data.itemsJson.size() <= 500000
         && (!('subjects' in request.resource.data)
             || (request.resource.data.subjects is list
-                && request.resource.data.subjects.size() <= 100));
+                && request.resource.data.subjects.size() <= 100))
+        && (!('scheduleJson' in request.resource.data)
+            || (request.resource.data.scheduleJson is string
+                && request.resource.data.scheduleJson.size() <= 200000));
       allow delete: if request.auth != null;
     }
 

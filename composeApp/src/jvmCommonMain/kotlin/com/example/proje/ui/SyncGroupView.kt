@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
@@ -77,6 +78,9 @@ internal fun GroupView(
     val scheme = MaterialTheme.colorScheme
     val code = sync.currentGroupCode.orEmpty()
     val qrPayload = remember(code) { buildGroupQrPayload(code) }
+    val schedule = com.example.proje.data.ScheduleStore.instance
+    schedule.version
+    val todayLessons = schedule.forDay(LocalDate.now().dayOfWeek.value)
     val names = sync.memberNames
     val others = sync.otherMemberNames
     val last = sync.lastSyncAtValue
@@ -363,6 +367,81 @@ internal fun GroupView(
                 Icon(Icons.Rounded.Sync, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(if (sync.isSyncing) "Senkronize ediliyor..." else "Şimdi Senkronize Et")
+            }
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+
+    // Ortak ders programı
+    SyncCardBox {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Outlined.CalendarMonth,
+                    contentDescription = null,
+                    modifier = Modifier.size(19.dp),
+                    tint = scheme.primary,
+                )
+                Spacer(Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Ortak ders programı",
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.W700),
+                    )
+                    Text(
+                        if (schedule.all.isEmpty()) "Henüz ders eklenmedi"
+                        else "${schedule.all.size} ders kayıtlı • gruptakilerle eşitlenir",
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, color = scheme.onSurfaceVariant),
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            if (todayLessons.isNotEmpty()) {
+                Text(
+                    "Bugünkü dersler",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, fontWeight = FontWeight.W700, color = scheme.onSurfaceVariant),
+                )
+                Spacer(Modifier.height(6.dp))
+                LessonChipsRow(todayLessons)
+                Spacer(Modifier.height(8.dp))
+            }
+            Text(
+                "Ders programı gruptaki herkesle ortaktır: bir arkadaşın ders ekleyince, düzenleyince ya da silince " +
+                    "sende de güncellenir. Ortak ödev eklerken teslim tarihi bu programdaki bir sonraki ders gününe göre " +
+                    "otomatik önerilir. Düzenlemek için İstatistik ve Ayarlar → Ders Programı'nı kullan.",
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.5.sp,
+                    color = scheme.onSurfaceVariant,
+                ),
+            )
+            sync.groupScheduleError?.let { error ->
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(scheme.errorContainer)
+                        .padding(10.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Icon(
+                        Icons.Outlined.ErrorOutline,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = scheme.onErrorContainer,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        error,
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 12.5.sp,
+                            color = scheme.onErrorContainer,
+                            lineHeight = 17.sp,
+                        ),
+                    )
+                }
             }
         }
     }
