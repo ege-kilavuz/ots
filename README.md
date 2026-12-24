@@ -203,10 +203,10 @@ Uygulama aynı `commonMain` kodundan tarayıcı için de derlenir
 ./gradlew :composeApp:wasmJsBrowserDistribution
 ```
 
-Çıktı `composeApp/build/dist/wasmJs/productionExecutable` altındadır. `main`
-dalına her push sonrası CI bu paketi GitHub Pages'e yayınlar; adres
-`https://mustafa-cetinkol.github.io/ots/` olur (ilk kez için depo
-**Settings → Pages → Source: GitHub Actions** olarak seçilmelidir).
+Çıktı `composeApp/build/dist/wasmJs/productionExecutable` altındadır. CI bu paketi GitHub Pages'e yayınlar:
+`main` dalına her push sonrası ana depo için `https://mustafa-cetinkol.github.io/ots/`, fork'un `main`
+(ya da `web-pwa`) dalına push sonrası `https://ege-kilavuz.github.io/ots/` adresinde yayınlanır
+(Pages kaynağı **Settings → Pages → Source: GitHub Actions** olmalıdır; fork'ta bu ayar yapılmıştır).
 Telefonda ya da bilgisayarda bu adres açılınca tarayıcı menüsünden
 **"Uygulamayı yükle" / "Ana ekrana ekle"** ile uygulama gibi kurulabilir.
 

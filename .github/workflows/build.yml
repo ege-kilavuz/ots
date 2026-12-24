@@ -16,6 +16,7 @@ concurrency:
 jobs:
   build:
     name: Testler, Android APK derlemeleri ve sürüm yayını
+    if: github.repository == 'mustafa-cetinkol/ots'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -174,6 +175,7 @@ jobs:
 
   ios:
     name: iOS framework ve Xcode derlemesi
+    if: github.repository == 'mustafa-cetinkol/ots'
     runs-on: macos-latest
     steps:
       - name: Depoyu çek
@@ -235,7 +237,7 @@ jobs:
   deploy-web:
     name: Web (PWA) GitHub Pages'e yayınla
     needs: web
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/web-pwa')) || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       pages: write
