@@ -111,6 +111,28 @@ expect fun rememberSpeechInputLauncher(onResult: (String?) -> Unit): SpeechInput
 /** Fotoğraftaki metni tanır (Android'de ML Kit, masaüstünde null). */
 expect suspend fun recognizeTextFromImage(path: String): String?
 
+/** QR kod tarayıcı başlatıcı (Android'de kamera, masaüstünde resim dosyası seçimi). */
+interface QrScannerLauncher {
+    val isAvailable: Boolean
+
+    /** Düğmede ve yönlendirme metninde gösterilecek kısa etiket. */
+    val label: String
+
+    /** Kullanıcıya tarama öncesi gösterilecek ipucu. */
+    val hint: String
+
+    fun start()
+}
+
+@Composable
+expect fun rememberQrScannerLauncher(onResult: (String?) -> Unit): QrScannerLauncher
+
+/**
+ * Bir görsel dosyasındaki QR kodunu çözer (Android ve masaüstü).
+ * QR yoksa ya da okunamazsa null döner.
+ */
+expect fun decodeQrFromImage(path: String): String?
+
 /** Android ana ekran widget'larını günceller (masaüstünde etkisiz). */
 expect fun refreshWidgets()
 

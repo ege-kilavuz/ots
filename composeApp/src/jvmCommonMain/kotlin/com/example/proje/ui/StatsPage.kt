@@ -99,6 +99,8 @@ fun StatsPage(onBack: () -> Unit) {
     val exportBackup = rememberTextExportLauncher { ok, _ ->
         message = if (ok) "JSON yedeği kaydedildi." else "Kaydetme iptal edildi."
     }
+    // Not: JSON, ICS ve HTML dışa aktarımları için ayrı başlatıcılar kullanılır ki
+    // her biri kendi tamamlanma mesajını göstersin.
     val importBackup = rememberTextImportLauncher { text ->
         if (text != null) {
             message = try {
@@ -111,6 +113,10 @@ fun StatsPage(onBack: () -> Unit) {
     }
     val exportIcs = rememberTextExportLauncher { ok, _ ->
         message = if (ok) "Takvim dosyası (.ics) kaydedildi. Dosyayı takvim uygulamanda açabilirsin."
+        else "Kaydetme iptal edildi."
+    }
+    val exportHtml = rememberTextExportLauncher { ok, _ ->
+        message = if (ok) "Haftalık liste (HTML) kaydedildi. Tarayıcıda açıp yazdırabilir ya da PDF olarak kaydedebilirsin."
         else "Kaydetme iptal edildi."
     }
 
@@ -565,7 +571,7 @@ fun StatsPage(onBack: () -> Unit) {
                         }
                         OutlinedButton(
                             onClick = {
-                                exportBackup.save(
+                                exportHtml.save(
                                     "ots-haftalik-${base}.html",
                                     "text/html",
                                     buildWeeklyPrintableHtml(store.all, base),

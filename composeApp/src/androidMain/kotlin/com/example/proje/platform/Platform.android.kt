@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
@@ -35,6 +36,14 @@ import com.example.proje.widget.OtsWidgetProvider
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -182,17 +191,18 @@ private fun copyUriToCache(context: Context, uri: Uri, dirName: String): String?
 actual fun rememberPhotoPicker(onPicked: (String?) -> Unit): PhotoPickerLauncher {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val latestOnPicked by rememberUpdatedState(onPicked)
     var pendingCameraFile by remember { mutableStateOf<File?>(null) }
 
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         if (uri == null) {
-            onPicked(null)
+            latestOnPicked(null)
         } else {
             scope.launch {
                 val path = withContext(Dispatchers.IO) { copyUriToCache(context, uri, "picked") }
-                onPicked(path)
+                latestOnPicked(path)
             }
         }
     }
@@ -201,7 +211,7 @@ actual fun rememberPhotoPicker(onPicked: (String?) -> Unit): PhotoPickerLauncher
         ActivityResultContracts.TakePicture(),
     ) { success ->
         val file = pendingCameraFile
-        if (success && file != null) onPicked(file.absolutePath) else onPicked(null)
+        if (success && file != null) latestOnPicked(file.absolutePath) else latestOnPicked(null)
     }
 
     return remember(galleryLauncher, cameraLauncher) {
@@ -213,7 +223,7 @@ actual fun rememberPhotoPicker(onPicked: (String?) -> Unit): PhotoPickerLauncher
                     )
                 } catch (e: Exception) {
                     println("ÖTS: Galeri açılamadı: $e")
-                    onPicked(null)
+                    latestOnPicked(null)
                 }
             }
 
@@ -230,7 +240,7 @@ actual fun rememberPhotoPicker(onPicked: (String?) -> Unit): PhotoPickerLauncher
                     cameraLauncher.launch(uri)
                 } catch (e: Exception) {
                     println("ÖTS: Kamera açılamadı: $e")
-                    onPicked(null)
+                    latestOnPicked(null)
                 }
             }
 
@@ -264,11 +274,12 @@ actual fun rememberTextExportLauncher(onResult: (Boolean, String?) -> Unit): Tex
     val latest by rememberUpdatedState(onResult)
     var pendingContent by remember { mutableStateOf<String?>(null) }
     val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/octet-stream"),
-    ) { uri ->
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
         val content = pendingContent
         pendingContent = null
-        if (uri == null || content == null) {
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null || content == null) {
             latest(false, null)
             return@rememberLauncherForActivityResult
         }
@@ -288,7 +299,12 @@ actual fun rememberTextExportLauncher(onResult: (Boolean, String?) -> Unit): Tex
             override fun save(suggestedName: String, mimeType: String, content: String) {
                 pendingContent = content
                 try {
-                    launcher.launch(suggestedName)
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = mimeType.ifBlank { "application/octet-stream" }
+                        putExtra(Intent.EXTRA_TITLE, suggestedName)
+                    }
+                    launcher.launch(intent)
                 } catch (e: Exception) {
                     println("ÖTS: Kaydetme penceresi açılamadı: $e")
                     pendingContent = null
@@ -402,6 +418,87 @@ actual suspend fun recognizeTextFromImage(path: String): String? {
     } catch (e: Exception) {
         println("ÖTS: Fotoğraftan metin çıkarılamadı: $e")
         null
+    }
+}
+
+@Composable
+actual fun rememberQrScannerLauncher(onResult: (String?) -> Unit): QrScannerLauncher {
+    val latest by rememberUpdatedState(onResult)
+    val launcher = rememberLauncherForActivityResult(ScanContract()) { result ->
+        latest(result.contents)
+    }
+    return remember(launcher) {
+        object : QrScannerLauncher {
+            override val isAvailable: Boolean = true
+            override val label: String = "QR ile katıl (kamera)"
+            override val hint: String = "Kamerayı arkadaşının ekranındaki QR koda doğrult."
+            override fun start() {
+                try {
+                    val options = ScanOptions().apply {
+                        setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                        setPrompt("Eşleşme QR kodunu okut")
+                        setBeepEnabled(true)
+                        setOrientationLocked(false)
+                        setBarcodeImageEnabled(false)
+                    }
+                    launcher.launch(options)
+                } catch (e: Exception) {
+                    println("ÖTS: QR tarayıcı açılamadı: $e")
+                    latest(null)
+                }
+            }
+        }
+    }
+}
+
+/** Büyük fotoğraflarda belleği korumak için en fazla ~1600 px kenara küçültür. */
+private fun decodeBitmapFile(path: String, maxSide: Int = 1600): Bitmap? {
+    return try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / sample > maxSide || bounds.outHeight / sample > maxSide) {
+            sample *= 2
+        }
+        BitmapFactory.decodeFile(
+            path,
+            BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            },
+        )
+    } catch (e: Exception) {
+        println("ÖTS: Görsel okunamadı: $e")
+        null
+    }
+}
+
+actual fun decodeQrFromImage(path: String): String? {
+    val bitmap = decodeBitmapFile(path) ?: return null
+    val reader = MultiFormatReader()
+    try {
+        val width = bitmap.width
+        val height = bitmap.height
+        val pixels = IntArray(width * height)
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+        val source = RGBLuminanceSource(width, height, pixels)
+        val binary = BinaryBitmap(HybridBinarizer(source))
+        reader.setHints(
+            mapOf(
+                DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
+                DecodeHintType.TRY_HARDER to true,
+            ),
+        )
+        return reader.decodeWithState(binary).text
+    } catch (_: Exception) {
+        return null
+    } finally {
+        reader.reset()
+        try {
+            bitmap.recycle()
+        } catch (_: Exception) {
+        }
     }
 }
 

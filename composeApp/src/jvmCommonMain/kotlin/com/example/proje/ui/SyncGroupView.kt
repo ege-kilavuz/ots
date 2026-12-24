@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -24,6 +25,8 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Person
@@ -42,6 +45,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +56,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.proje.service.SyncService
+import com.example.proje.util.buildGroupQrPayload
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -67,9 +72,11 @@ internal fun GroupView(
     onSyncNow: () -> Unit,
     onLeave: () -> Unit,
     onCopy: () -> Unit,
+    onShare: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val code = sync.currentGroupCode.orEmpty()
+    val qrPayload = remember(code) { buildGroupQrPayload(code) }
     val names = sync.memberNames
     val others = sync.otherMemberNames
     val last = sync.lastSyncAtValue
@@ -112,7 +119,7 @@ internal fun GroupView(
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            "Arkadaşın Eşleşme sekmesinde \"Koda katıl\" bölümüne bu kodu yazsın. " +
+            "Arkadaşın Eşleşme sekmesindeki \"QR ile katıl\" ile aşağıdaki QR kodu okutabilir ya da kodu elle yazabilir. " +
                 "Katıldığında ikiniz de \"Eşleşme Ödevi Ekle\" ile ortak ödev ekleyebilirsiniz.",
             style = MaterialTheme.typography.bodySmall.copy(
                 color = scheme.onPrimary.copy(alpha = 0.92f),
@@ -120,6 +127,84 @@ internal fun GroupView(
                 lineHeight = 18.2.sp,
             ),
         )
+    }
+    Spacer(Modifier.height(14.dp))
+
+    // QR ile davet
+    SyncCardBox {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Outlined.QrCode2,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = scheme.primary,
+                )
+                Spacer(Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "QR kodla davet et",
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.W700),
+                    )
+                    Text(
+                        "Arkadaşın kamerayla okutarak birkaç saniyede gruba katılır.",
+                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.5.sp, color = scheme.onSurfaceVariant),
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Box(
+                modifier = Modifier
+                    .size(214.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color.White)
+                    .padding(8.dp),
+            ) {
+                QrCodeView(
+                    text = qrPayload,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                    contentDescription = "Eşleşme kodu QR kodu: $code",
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Kod: $code",
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = FontWeight.W800,
+                    letterSpacing = 2.sp,
+                    color = scheme.onSurface,
+                ),
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilledTonalButton(
+                    onClick = onShare,
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(vertical = 10.dp),
+                ) {
+                    Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Paylaş")
+                }
+                OutlinedButton(
+                    onClick = onCopy,
+                    enabled = !busy,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(vertical = 10.dp),
+                ) {
+                    Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Kopyala")
+                }
+            }
+        }
     }
     Spacer(Modifier.height(16.dp))
 

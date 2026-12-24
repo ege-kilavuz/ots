@@ -155,7 +155,19 @@ fun parseQuickAdd(input: String, baseDate: LocalDate): QuickAddResult? {
         }
     }
 
-    // 5) Göreli günler: bugün, yarın, öbür gün
+    // 5) Göreli günler: "3 gün sonra", "2 hafta sonra", bugün, yarın, öbür gün
+    if (dueDate == null) {
+        val relativeAmount = Regex("\\b(\\d{1,3})\\s+(gün|gun|hafta)\\s+sonra\\b")
+        relativeAmount.find(editor.normalized())?.let { m ->
+            val amount = m.groupValues[1].toIntOrNull()
+            if (amount != null && amount in 1..365) {
+                val days = if (m.groupValues[2] == "hafta") amount * 7L else amount.toLong()
+                dueDate = baseDate.plusDays(days)
+                hasExplicitDate = true
+                editor.remove(m.range.first, m.range.last + 1)
+            }
+        }
+    }
     if (dueDate == null) {
         val relative = listOf(
             Regex("\\böbür\\s+gün\\b") to 2L,
@@ -194,25 +206,40 @@ fun parseQuickAdd(input: String, baseDate: LocalDate): QuickAddResult? {
 
     // 7) Ders adı: bilinen dersler arasında en uzun eşleşme
     val remaining = editor.remaining()
-    val remainingNorm = normalizeForMatch(remaining)
+    val remainingLower = turkishLowerSameLength(remaining)
     var subject = "Genel"
     var bestLength = 0
+    var bestStart = -1
+    var bestEnd = -1
     for (candidate in kMaarifSubjects) {
         val candNorm = normalizeForMatch(candidate)
         if (candNorm.isEmpty() || candNorm.length <= bestLength) continue
-        val index = remainingNorm.indexOf(candNorm)
+        // Aynı uzunlukta küçük harfe çevrilmiş metinde arıyoruz ki bulunan aralık
+        // orijinal `remaining` metnindeki aralıkla birebir aynı olsun.
+        val index = remainingLower.indexOf(candNorm)
         if (index < 0) continue
-        val before = remainingNorm.getOrNull(index - 1)
-        val after = remainingNorm.getOrNull(index + candNorm.length)
+        val before = remainingLower.getOrNull(index - 1)
+        val after = remainingLower.getOrNull(index + candNorm.length)
         if (before != null && before.isLetter()) continue
         if (after != null && after.isLetter()) continue
         subject = candidate
         bestLength = candNorm.length
+        bestStart = index
+        bestEnd = index + candNorm.length
     }
 
-    val cleanedTitle = remaining
+    fun cleanTitle(text: String): String = text
         .trim { it.isWhitespace() || it in ",.;:-–—()[]" }
         .replace(Regex("\\s+"), " ")
+        .trim()
+
+    // Ders adı başlıktan ayrılır: "Fizik deney raporu" → ders "Fizik", başlık "deney raporu".
+    val titleSource = if (subject != "Genel" && bestStart >= 0 && bestEnd <= remaining.length) {
+        remaining.removeRange(bestStart, bestEnd)
+    } else {
+        remaining
+    }
+    val cleanedTitle = cleanTitle(titleSource)
     val title = when {
         cleanedTitle.isNotEmpty() -> cleanedTitle
         subject != "Genel" -> "$subject ödevi"

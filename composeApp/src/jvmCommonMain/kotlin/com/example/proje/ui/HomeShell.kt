@@ -86,6 +86,7 @@ fun HomeShell(
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
     var initialTabChosen by remember { mutableStateOf(false) }
+    var listFilter by remember { mutableStateOf(HomeworkFilter.ALL) }
 
     // Depo ve servis değişikliklerine abone ol.
     store.version
@@ -272,7 +273,10 @@ fun HomeShell(
                 )
                 NavigationBarItem(
                     selected = index == 1,
-                    onClick = { index = 1 },
+                    onClick = {
+                        listFilter = HomeworkFilter.ALL
+                        index = 1
+                    },
                     icon = {
                         Icon(
                             if (index == 1) Icons.Rounded.Checklist else Icons.Outlined.Checklist,
@@ -314,13 +318,17 @@ fun HomeShell(
                     store = store,
                     onOpenDetail = onOpenDetail,
                     onAddForDay = onAddForDay,
-                    onSeeAll = { index = 1 },
+                    onSeeAll = { filter ->
+                        listFilter = filter
+                        index = 1
+                    },
                 )
                 1 -> HomeworkListPage(
                     store = store,
                     onAdd = onAdd,
                     onOpenDetail = onOpenDetail,
                     onOpenStats = onOpenStats,
+                    initialFilter = listFilter,
                 )
                 else -> SyncPage()
             }

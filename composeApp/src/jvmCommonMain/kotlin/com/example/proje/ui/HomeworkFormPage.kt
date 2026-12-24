@@ -1071,14 +1071,27 @@ fun HomeworkFormPage(
                                     showMessage("Fotoğrafta okunacak yazı bulunamadı ya da bu cihazda desteklenmiyor.")
                                 } else {
                                     val clean = text.trim()
-                                    val firstLine = clean.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
-                                    if (titleValue.isBlank() && firstLine.isNotEmpty()) {
+                                    val lines = clean.lines()
+                                    val firstLine = lines.firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+                                    val rest = if (firstLine.isNotEmpty()) {
+                                        val firstIndex = lines.indexOfFirst { it.isNotBlank() }
+                                        lines.drop(firstIndex + 1).joinToString("\n").trim()
+                                    } else {
+                                        ""
+                                    }
+                                    val titleFilledFromImage = titleValue.isBlank() && firstLine.isNotEmpty()
+                                    if (titleFilledFromImage) {
                                         val parsed = parseQuickAdd(firstLine, today())
                                         titleValue = (parsed?.title ?: firstLine).take(80)
                                         titleError = null
                                         if (parsed != null && parsed.subject != "Genel") subjectValue = parsed.subject
                                     }
-                                    noteValue = if (noteValue.isBlank()) clean else noteValue.trimEnd() + "\n\n" + clean
+                                    // İlk satır başlığa alındıysa notta tekrarlanmaz; kalan satırlar eklenir.
+                                    val noteAddition = if (titleFilledFromImage && rest.isNotEmpty()) rest else clean
+                                    if (noteAddition.isNotBlank()) {
+                                        noteValue = if (noteValue.isBlank()) noteAddition
+                                        else noteValue.trimEnd() + "\n\n" + noteAddition
+                                    }
                                     showMessage("Fotoğraftaki yazı ödeve aktarıldı.")
                                 }
                             }

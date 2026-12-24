@@ -1,5 +1,7 @@
 package com.example.proje.platform
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -239,6 +241,8 @@ object AndroidNotificationScheduler : NotificationScheduler {
 
 /** Planlanan hatırlatıcı zamanı gelince bildirimi gösterir; erteleme (snooze) isteklerini de işler. */
 class NotificationReceiver : BroadcastReceiver() {
+    // İzin kontrolü hasNotificationPermission() ile yapılır; lint yardımcı metodu göremiyor.
+    @SuppressLint("MissingPermission")
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_SNOOZE) {
             handleSnooze(context, intent)
@@ -301,6 +305,8 @@ class NotificationReceiver : BroadcastReceiver() {
 
 /** Her sabah ayarlanan saatte günün özetini gösterir. */
 class DailySummaryReceiver : BroadcastReceiver() {
+    // İzin kontrolü hasNotificationPermission() ile yapılır; lint yardımcı metodu göremiyor.
+    @SuppressLint("MissingPermission")
     override fun onReceive(context: Context, intent: Intent) {
         try {
             if (!PlatformContext_initialize(context)) return

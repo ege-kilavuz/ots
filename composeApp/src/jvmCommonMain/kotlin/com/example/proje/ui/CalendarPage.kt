@@ -76,7 +76,7 @@ fun CalendarPage(
     store: HomeworkStore,
     onOpenDetail: (String) -> Unit,
     onAddForDay: (LocalDate) -> Unit,
-    onSeeAll: () -> Unit,
+    onSeeAll: (HomeworkFilter) -> Unit,
 ) {
     // Depo sürümüne abone ol.
     store.version
@@ -142,7 +142,7 @@ fun CalendarPage(
                     color = todayColor(scheme),
                     count = todayCount,
                     label = "Bugün",
-                    onTap = onSeeAll,
+                    onTap = { onSeeAll(HomeworkFilter.TODAY) },
                 )
                 StatCard(
                     modifier = Modifier.weight(1f),
@@ -150,7 +150,7 @@ fun CalendarPage(
                     color = scheme.error,
                     count = overdueCount,
                     label = "Gecikmiş",
-                    onTap = onSeeAll,
+                    onTap = { onSeeAll(HomeworkFilter.OVERDUE) },
                 )
                 StatCard(
                     modifier = Modifier.weight(1f),
@@ -158,7 +158,7 @@ fun CalendarPage(
                     color = scheme.primary,
                     count = upcomingCount,
                     label = "7 günde",
-                    onTap = onSeeAll,
+                    onTap = { onSeeAll(HomeworkFilter.WEEK) },
                 )
             }
             Spacer(Modifier.height(12.dp))

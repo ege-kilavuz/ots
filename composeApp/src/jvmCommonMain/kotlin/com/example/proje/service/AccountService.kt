@@ -236,6 +236,11 @@ class AccountService private constructor() {
             throw SyncException("Hesap oturumu açılamadı. Lütfen tekrar dene.")
         }
 
+        val previousUid = accountUid
+        if (previousUid != null && previousUid != newUid) {
+            // Farklı bir hesaba giriş yapıldı: önceki hesabın silme kayıtları yeni hesaba taşınmasın.
+            localTombstones = emptyMap()
+        }
         pollJob?.cancel()
         pollJob = null
         debounceJob?.cancel()
@@ -282,9 +287,10 @@ class AccountService private constructor() {
         try {
             if (sync?.inGroup == true) {
                 sync?.leaveGroup()
-            } else {
-                sync?.detachAccountSession()
             }
+            // Grupta kalınmış ya da kalınmamış olsun: hesap tokenları cihazdan temizlenir,
+            // oturum anonime döner (grup içindeysen zaten yukarıda ayrıldın).
+            sync?.detachAccountSession()
         } catch (e: Exception) {
             println("ÖTS: Hesap oturumu kapatılırken hata: $e")
         }
