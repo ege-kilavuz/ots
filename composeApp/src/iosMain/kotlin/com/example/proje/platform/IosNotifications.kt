@@ -29,9 +29,9 @@ class IosNotificationScheduler : NotificationScheduler {
         val nowMillis = NSDate().timeIntervalSince1970 * 1000.0
         val seconds = ((triggerAtMillis - nowMillis) / 1000.0).coerceAtLeast(1.0)
         val content = UNMutableNotificationContent().apply {
-            this.title = title
-            this.body = body
-            this.sound = UNNotificationSound.defaultSound
+            setTitle(title)
+            setBody(body)
+            setSound(UNNotificationSound.defaultSound())
         }
         val trigger = UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(seconds, repeats = false)
         val request = UNNotificationRequest.requestWithIdentifier("ots_$id", content, trigger)
@@ -48,9 +48,9 @@ class IosNotificationScheduler : NotificationScheduler {
         components.minute = minute.toLong()
         val trigger = UNCalendarNotificationTrigger.triggerWithDateMatchingComponents(components, repeats = true)
         val content = UNMutableNotificationContent().apply {
-            this.title = kAppName
-            this.body = "Bugünün ödevlerine göz atmayı unutma."
-            this.sound = UNNotificationSound.defaultSound
+            setTitle(kAppName)
+            setBody("Bugünün ödevlerine göz atmayı unutma.")
+            setSound(UNNotificationSound.defaultSound())
         }
         val request = UNNotificationRequest.requestWithIdentifier(DAILY_ID, content, trigger)
         center.addNotificationRequest(request, withCompletionHandler = null)

@@ -30,7 +30,6 @@ import platform.CoreImage.CIDetectorAccuracyHigh
 import platform.CoreImage.CIDetectorTypeQRCode
 import platform.CoreImage.CIQRCodeFeature
 import platform.CoreImage.CIImage
-import platform.Foundation.NSData
 import platform.Foundation.NSDate
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
@@ -49,6 +48,7 @@ import platform.UIKit.UIImageJPEGRepresentation
 import platform.UIKit.UIImagePickerController
 import platform.UIKit.UIImagePickerControllerDelegateProtocol
 import platform.UIKit.UIImagePickerControllerOriginalImage
+import platform.UIKit.UIImagePickerControllerSourceType
 import platform.UIKit.UIImagePickerControllerSourceTypeCamera
 import platform.UIKit.UIImagePickerControllerSourceTypePhotoLibrary
 import platform.UIKit.UINavigationControllerDelegateProtocol
@@ -56,7 +56,6 @@ import platform.UIKit.UIPasteboard
 import platform.UIKit.UIWindow
 import platform.UIKit.UIViewController
 import platform.darwin.NSObject
-import platform.posix.memcpy
 
 /**
  * iOS uygulaması için platform katmanı: okio/Skia görseller, UIKit pano/paylaşım,
@@ -229,7 +228,7 @@ actual fun rememberPhotoPicker(onPicked: (String?) -> Unit): PhotoPickerLauncher
     return remember {
         val delegate = ImagePickerDelegate { path -> latestOnPicked(path) }
         object : PhotoPickerLauncher {
-            private fun open(sourceType: Long, onFailure: () -> Unit) {
+            private fun open(sourceType: UIImagePickerControllerSourceType, onFailure: () -> Unit) {
                 try {
                     delegate.latestOnPicked = { path -> latestOnPicked(path) }
                     val controller = UIImagePickerController()
@@ -276,7 +275,7 @@ private class DocumentPickerDelegate(
         val path = url?.path
         val text = if (path != null) {
             try {
-                NSData.dataWithContentsOfFile(path)?.toByteArray()?.decodeToString()
+                OtsFile(path).readText()
             } catch (_: Exception) {
                 null
             }
@@ -293,25 +292,6 @@ private class DocumentPickerDelegate(
     }
 }
 
-@OptIn(ExperimentalForeignApi::class)
-private fun ByteArray.toNSData(): NSData {
-    if (isEmpty()) return NSData.create(bytes = null, length = 0.convert())
-    return usePinned { pinned ->
-        NSData.create(bytes = pinned.addressOf(0), length = size.convert())
-    }
-}
-
-@OptIn(ExperimentalForeignApi::class)
-private fun NSData.toByteArray(): ByteArray {
-    val size = length.toInt()
-    if (size <= 0) return ByteArray(0)
-    val out = ByteArray(size)
-    out.usePinned { pinned ->
-        memcpy(pinned.addressOf(0), bytes, length)
-    }
-    return out
-}
-
 @Composable
 actual fun rememberTextExportLauncher(onResult: (Boolean, String?) -> Unit): TextExportLauncher {
     val latest by rememberUpdatedState(onResult)
@@ -321,12 +301,9 @@ actual fun rememberTextExportLauncher(onResult: (Boolean, String?) -> Unit): Tex
                 try {
                     val dir = NSTemporaryDirectory()
                     val path = "$dir$suggestedName"
-                    val data = content.encodeToByteArray().toNSData()
-                    val ok = data.writeToFile(path, atomically = true)
-                    if (!ok) {
-                        latest(false, null)
-                        return
-                    }
+                    val file = OtsFile(path)
+                    file.parent?.mkdirs()
+                    file.writeText(content)
                     val root = topViewController()
                     if (root == null) {
                         latest(false, null)

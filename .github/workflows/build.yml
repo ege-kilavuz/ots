@@ -211,4 +211,4 @@ jobs:
           xcodegen generate
           xcodebuild -project OTS.xcodeproj -scheme OTS -sdk iphonesimulator \
             -configuration Debug -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
