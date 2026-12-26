@@ -171,7 +171,7 @@ fun buildWeeklyPrintableHtml(homeworks: List<Homework>, baseDate: LocalDate): St
         if (pending.isEmpty()) {
             appendLine("<p class=\"empty\">Bekleyen ödev yok. 🎉</p>")
         } else {
-            val grouped = pending.groupBy { it.dueDate }.toSortedMap()
+            val grouped = pending.groupBy { it.dueDate }.toList().sortedBy { it.first }
             for ((day, list) in grouped) {
                 appendLine("<div class=\"day\">${htmlEscape(formatLongDate(day))}</div>")
                 for (hw in list) {

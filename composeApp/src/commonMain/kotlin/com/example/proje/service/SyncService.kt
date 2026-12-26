@@ -17,11 +17,14 @@ import com.example.proje.platform.HttpNetworkException
 import com.example.proje.platform.HttpTimeoutException
 import com.example.proje.platform.OtsFile
 import com.example.proje.platform.OtsHttpClient
+import com.example.proje.platform.compressJpeg
+import com.example.proje.platform.otsIoDispatcher
 import com.example.proje.platform.secureRandomInt
 import com.example.proje.util.intOrNull
 import com.example.proje.util.isoMillis
 import com.example.proje.util.parseInstantOrNull
 import com.example.proje.util.stringOrNull
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -176,6 +179,11 @@ class SyncService private constructor() {
     private var schedulePushBlocked = false
     private var lastSyncAt: Instant? = null
     private var lastError: String? = null
+
+    // Fotoğraf eşitleme önbelleği: sahip yolu (users/uid veya groups/kod) -> uzaktaki fotoğraf adları.
+    private val photoRemoteNames = mutableMapOf<String, MutableSet<String>>()
+    private val photoUnavailableNames = mutableMapOf<String, MutableSet<String>>()
+    private val photoBlockedOwners = mutableSetOf<String>()
 
     // ----------------------------------------------------------------- Getter'lar
 
@@ -808,6 +816,11 @@ class SyncService private constructor() {
         bump()
         try {
             syncOnce()
+            val currentStore = store
+            val currentCode = groupCode
+            if (currentStore != null && currentCode != null) {
+                syncGroupPhotos(currentCode, currentStore)
+            }
             lastError = null
             lastSyncAt = Clock.System.now()
         } catch (e: SyncException) {
@@ -975,6 +988,176 @@ class SyncService private constructor() {
         throw SyncException("Eşleşme aynı anda güncellendi. Birkaç saniye sonra tekrar dene.")
     }
 
+    // ------------------------------------------------------- Fotoğraf eşitleme
+
+    /**
+     * Hesap yedeğindeki kişisel ödev fotoğraflarını `users/{uid}/photos/{ad}`
+     * alt koleksiyonu üzerinden eşitler. Hata durumunda yedeklemeyi bozmaz.
+     */
+    suspend fun syncPersonalPhotos(uid: String, store: HomeworkStore) {
+        syncPhotosForOwner("users/$uid", store.all.filter { !it.isGroupHomework }, store)
+    }
+
+    /**
+     * Eşleşme grubundaki ödev fotoğraflarını `groups/{kod}/photos/{ad}`
+     * alt koleksiyonu üzerinden eşitler. Gerekirse sıkıştırarak yükler,
+     * cihazda eksik olanları indirir.
+     */
+    internal suspend fun syncGroupPhotos(code: String, store: HomeworkStore) {
+        syncPhotosForOwner("groups/$code", store.groupHomeworks(code), store)
+    }
+
+    private fun isSafePhotoName(name: String): Boolean {
+        if (name.length !in 5..80) return false
+        return name.none { it == '/' || it == '\\' || it == '?' || it == '#' || it == '%' }
+    }
+
+    private suspend fun syncPhotosForOwner(
+        ownerPath: String,
+        homeworks: List<Homework>,
+        store: HomeworkStore,
+    ) {
+        if (ownerPath in photoBlockedOwners) return
+        val names = homeworks.mapNotNull { it.photoName?.takeIf { n -> n.isNotBlank() } }
+            .filter { isSafePhotoName(it) }
+            .distinct()
+        if (names.isEmpty()) return
+        val photosDir = AppPaths.photosDir
+        val unavailable = photoUnavailableNames.getOrPut(ownerPath) { mutableSetOf() }
+        val known = photoRemoteNames[ownerPath]
+        val missingLocal = names.filter { !OtsFile(photosDir, it).exists() && it !in unavailable }
+        val unknownLocal = names.filter { OtsFile(photosDir, it).exists() && (known == null || it !in known) }
+        if (missingLocal.isEmpty() && unknownLocal.isEmpty()) return
+        try {
+            val remote = authed { headers -> listOwnerPhotos(headers, ownerPath) }.toMutableSet()
+            var downloadedAny = false
+            for (name in missingLocal) {
+                if (name in remote) {
+                    if (downloadOwnerPhoto(ownerPath, name)) {
+                        downloadedAny = true
+                    } else {
+                        unavailable.add(name)
+                    }
+                } else {
+                    unavailable.add(name)
+                }
+            }
+            for (name in names) {
+                if (name in unavailable || name in remote) continue
+                val file = OtsFile(photosDir, name)
+                if (file.exists()) {
+                    if (uploadOwnerPhoto(ownerPath, name, file.readBytes())) {
+                        remote.add(name)
+                    }
+                }
+            }
+            photoRemoteNames[ownerPath] = remote
+            if (downloadedAny) store.refreshAfterPhotoSync()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val denied = (e is HttpFailure && e.status == 403) ||
+                e.message.orEmpty().let { it.contains("PERMISSION_DENIED") || it.contains("İzin reddedildi") }
+            if (denied) {
+                photoBlockedOwners.add(ownerPath)
+                println("ÖTS: Fotoğraf eşitleme izni yok; güncel firestore.rules dosyasını yayınla.")
+            } else {
+                println("ÖTS: Fotoğraf eşitleme hatası: $e")
+            }
+        }
+    }
+
+    private suspend fun listOwnerPhotos(headers: Map<String, String>, ownerPath: String): Set<String> {
+        val res = firestore(
+            headers,
+            "GET",
+            "$baseUrl/$ownerPath/photos?pageSize=300&mask.fieldPaths=updatedAt",
+        )
+        val docs = res["documents"] as? JsonArray ?: return emptySet()
+        val out = LinkedHashSet<String>()
+        for (el in docs) {
+            val obj = el as? JsonObject ?: continue
+            val docName = obj.stringOrNull("name") ?: continue
+            val id = docName.substringAfterLast('/')
+            if (isSafePhotoName(id)) out.add(id)
+        }
+        return out
+    }
+
+    private suspend fun downloadOwnerPhoto(ownerPath: String, name: String): Boolean {
+        val bytes = try {
+            authed { headers ->
+                val doc = try {
+                    firestore(headers, "GET", "$baseUrl/$ownerPath/photos/$name")
+                } catch (e: HttpFailure) {
+                    if (e.status == 404) null else throw e
+                }
+                val fields = doc?.get("fields") as? JsonObject ?: return@authed null
+                val data = readString(fields["data"])
+                if (data.isEmpty()) null else base64Decode(data)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val denied = (e is HttpFailure && e.status == 403) ||
+                e.message.orEmpty().let { it.contains("PERMISSION_DENIED") || it.contains("İzin reddedildi") }
+            if (denied) throw e
+            println("ÖTS: Fotoğraf indirilemedi ($name): $e")
+            return false
+        } ?: return false
+        if (bytes.isEmpty()) return false
+        return try {
+            AppPaths.photosDir.mkdirs()
+            val target = OtsFile(AppPaths.photosDir, name)
+            val temp = OtsFile(AppPaths.photosDir, "$name.part")
+            temp.writeBytes(bytes)
+            temp.moveReplacing(target)
+            true
+        } catch (e: Exception) {
+            println("ÖTS: Fotoğraf kaydedilemedi ($name): $e")
+            false
+        }
+    }
+
+    private suspend fun uploadOwnerPhoto(ownerPath: String, name: String, raw: ByteArray): Boolean {
+        val compact = compactForSync(raw)
+        if (compact.isEmpty() || base64Encode(compact).length > 880_000) {
+            println("ÖTS: Fotoğraf eşitleme için çok büyük: $name")
+            return false
+        }
+        val body = buildJsonObject {
+            put(
+                "fields",
+                buildJsonObject {
+                    put("data", buildJsonObject { put("stringValue", base64Encode(compact)) })
+                    put("updatedAt", buildJsonObject { put("stringValue", isoMillis(Clock.System.now())) })
+                },
+            )
+        }
+        return try {
+            authed { headers ->
+                firestore(headers, "PATCH", "$baseUrl/$ownerPath/photos/$name", body = body)
+            }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val denied = (e is HttpFailure && e.status == 403) ||
+                e.message.orEmpty().let { it.contains("PERMISSION_DENIED") || it.contains("İzin reddedildi") }
+            if (denied) throw e
+            println("ÖTS: Fotoğraf yüklenemedi ($name): $e")
+            false
+        }
+    }
+
+    /** Bulut için fotoğrafı sıkıştırır: önce 1024 px/%72, gerekirse 800 px/%60. */
+    private fun compactForSync(raw: ByteArray): ByteArray {
+        val first = compressJpeg(raw, 1024, 72) ?: raw
+        if (first.size <= 620_000) return first
+        val second = compressJpeg(raw, 800, 60) ?: first
+        return if (second.size <= 620_000) second else first
+    }
+
     // ------------------------------------------------------------- Firebase REST
 
     private fun isPreconditionFailed(e: HttpFailure): Boolean {
@@ -1067,11 +1250,11 @@ class SyncService private constructor() {
         url: String,
         headers: Map<String, String> = emptyMap(),
         body: JsonObject? = null,
-    ): JsonObject = withContext(Dispatchers.IO) {
+    ): JsonObject = withContext(otsIoDispatcher()) {
         val upper = method.uppercase()
         val payload = when (upper) {
             "GET", "DELETE", "HEAD" -> null
-            else -> (body ?: buildJsonObject { }).toString().toByteArray()
+            else -> (body ?: buildJsonObject { }).toString().encodeToByteArray()
         }
         val response = try {
             client.execute(

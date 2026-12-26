@@ -1,5 +1,7 @@
 package com.example.proje.platform
 
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -16,7 +18,7 @@ actual class OtsHttpClient actual constructor() {
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    actual fun execute(
+    actual suspend fun execute(
         method: String,
         url: String,
         headers: Map<String, String>,
@@ -51,6 +53,8 @@ actual class OtsHttpClient actual constructor() {
         }
     }
 }
+
+actual fun otsIoDispatcher(): CoroutineDispatcher = Dispatchers.IO
 
 actual fun platformDefaultDataRootPath(): String {
     val home = System.getProperty("user.home") ?: "."

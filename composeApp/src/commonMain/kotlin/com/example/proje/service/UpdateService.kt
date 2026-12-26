@@ -12,6 +12,7 @@ import com.example.proje.platform.OtsFile
 import com.example.proje.platform.OtsHttpClient
 import com.example.proje.platform.installApkUpdate
 import com.example.proje.platform.openExternalUrl
+import com.example.proje.platform.otsIoDispatcher
 import com.example.proje.platform.supportsApkInstall
 import com.example.proje.util.stringOrNull
 import kotlinx.coroutines.CancellationException
@@ -181,7 +182,7 @@ class UpdateService private constructor() {
         }
     }
 
-    private suspend fun fetchReleaseInfo(src: UpdateSource): ReleaseInfo = withContext(Dispatchers.IO) {
+    private suspend fun fetchReleaseInfo(src: UpdateSource): ReleaseInfo = withContext(otsIoDispatcher()) {
         val response = try {
             client.execute(
                 method = "GET",
@@ -254,7 +255,7 @@ class UpdateService private constructor() {
             val dir = AppPaths.updatesDir
             val file = OtsFile(dir, safeAssetFileName(asset.name))
             target = file
-            withContext(Dispatchers.IO) {
+            withContext(otsIoDispatcher()) {
                 dir.mkdirs()
                 if (file.exists()) file.delete()
                 downloadToFile(asset, file, totalSizeHint = asset.size, src = src, generation = generation)

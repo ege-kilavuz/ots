@@ -11,6 +11,7 @@ import com.example.proje.platform.HttpNetworkException
 import com.example.proje.platform.HttpTimeoutException
 import com.example.proje.platform.OtsFile
 import com.example.proje.platform.OtsHttpClient
+import com.example.proje.platform.otsIoDispatcher
 import com.example.proje.util.stringOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -300,7 +301,7 @@ class AccountService private constructor() {
     }
 
     private suspend fun authRequest(apiKey: String, endpoint: String, body: JsonObject): JsonObject =
-        withContext(Dispatchers.IO) {
+        withContext(otsIoDispatcher()) {
             val url = "https://identitytoolkit.googleapis.com/v1/$endpoint?key=$apiKey"
             val response = try {
                 client.execute(
@@ -310,7 +311,7 @@ class AccountService private constructor() {
                         "Content-Type" to JSON_MEDIA,
                         "User-Agent" to USER_AGENT,
                     ),
-                    body = body.toString().toByteArray(),
+                    body = body.toString().encodeToByteArray(),
                     contentType = JSON_MEDIA,
                 )
             } catch (_: HttpTimeoutException) {
@@ -407,6 +408,8 @@ class AccountService private constructor() {
             if (needsPush) {
                 syncService.patchDocumentAuthed("users/$uid", outgoing)
             }
+            // Fotoğraflar da hesabınla eşitlenir; hata yedeklemeyi bozmaz.
+            syncService.syncPersonalPhotos(uid, storeRef)
             lastSyncAt = Clock.System.now()
             lastError = null
         } catch (e: CancellationException) {

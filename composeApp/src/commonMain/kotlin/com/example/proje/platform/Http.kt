@@ -1,5 +1,10 @@
 package com.example.proje.platform
 
+import kotlinx.coroutines.CoroutineDispatcher
+
+/** Platforma uygun G/Ç dispatcher'ı (JVM'de Dispatchers.IO, diğerlerinde Default). */
+expect fun otsIoDispatcher(): CoroutineDispatcher
+
 /** Platformdan bağımsız HTTP yanıtı. */
 class HttpResult(
     val code: Int,
@@ -19,11 +24,12 @@ class HttpTimeoutException(message: String) : Exception(message)
 class HttpNetworkException(message: String) : Exception(message)
 
 /**
- * Senkron HTTP istemcisi: JVM/Android'de OkHttp, iOS'ta NSURLSession (Ktor Darwin).
- * Çağıran taraf arka plan dispatcher'ında çalıştırmalıdır.
+ * HTTP istemcisi: JVM/Android'de OkHttp, iOS'ta NSURLSession (Ktor Darwin),
+ * web'de fetch (Ktor JS). Askıya alan bir API'dir; çağıran taraf uygun
+ * dispatcher'da çalıştırmalıdır.
  */
 expect class OtsHttpClient() {
-    fun execute(
+    suspend fun execute(
         method: String,
         url: String,
         headers: Map<String, String>,

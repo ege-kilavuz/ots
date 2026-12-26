@@ -21,6 +21,24 @@ service cloud.firestore {
       allow delete: if request.auth != null;
     }
 
+    // Eşleşme grubunun ortak ödev fotoğrafları: sıkıştırılmış JPEG, Base64 metin.
+    match /groups/{code}/photos/{photoId} {
+      allow read: if request.auth != null
+        && code.matches('^[A-Z2-9]{6}$')
+        && photoId.size() <= 80;
+      allow create, update: if request.auth != null
+        && code.matches('^[A-Z2-9]{6}$')
+        && photoId.size() <= 80
+        && request.resource.data.keys().hasOnly(['data', 'updatedAt'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() <= 900000
+        && request.resource.data.updatedAt is string
+        && request.resource.data.updatedAt.size() <= 40;
+      allow delete: if request.auth != null
+        && code.matches('^[A-Z2-9]{6}$')
+        && photoId.size() <= 80;
+    }
+
     // Kullanıcı hesabı: kişisel ödev yedeği, ad, eşleşme grubu kodu ve grup dersleri.
     // Her kullanıcı yalnızca kendi belgesini okuyabilir/yazabilir.
     match /users/{uid} {
@@ -44,6 +62,22 @@ service cloud.firestore {
         && request.resource.data.updatedAt is string
         && request.resource.data.updatedAt.size() <= 40;
       allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Kullanıcının kişisel ödev fotoğrafları; yalnızca hesap sahibi okur/yazar.
+    match /users/{uid}/photos/{photoId} {
+      allow read: if request.auth != null && request.auth.uid == uid
+        && photoId.size() <= 80;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && photoId.size() <= 80
+        && request.resource.data.keys().hasOnly(['data', 'updatedAt'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() <= 900000
+        && request.resource.data.updatedAt is string
+        && request.resource.data.updatedAt.size() <= 40;
+      allow delete: if request.auth != null && request.auth.uid == uid
+        && photoId.size() <= 80;
     }
   }
 }

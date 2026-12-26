@@ -10,12 +10,12 @@ Android telefon ve Windows bilgisayarda aynı kod tabanıyla çalışır.
 - **Ödev ekleme:** Ders, teslim tarihi, not, isteğe bağlı fotoğraf ve isteğe bağlı soru-cevap eklenebilir. Soru-cevaplar ödev kartında kapalı durur, dokununca açılır.
 - **Ödev listesi:** Gecikmiş, Bugün, Önümüzdeki 7 Gün, Daha Sonra ve Tamamlananlar bölümleri; Tümü / Bugün / Gecikmiş / Bu hafta / Yüksek öncelik hızlı filtre çipleri ve Türkçe harf duyarlı olmayan arama. Gecikmiş veya bugün teslim edilecek ödevler karttan tek dokunuşla "Bugüne al" ya da "Yarına ertele" ile taşınabilir (hatırlatıcılar otomatik yeniden planlanır). Ödev tamamlanınca kısa bir tebrik mesajı ve konfeti gösterilir; "Canlı efektler" kapalıysa animasyon atlanır.
 - **Hatırlatıcılar:** Her ödev için teslim tarihinden önce istediğin gün ve saatte yerel bildirim planlanır (varsayılan: 1 gün önce 19:00 ve teslim günü 09:00). Gecikmiş ödevler ve tamamlananlar için bildirim planlanmaz.
-- **Eşleşme (ortak ödev):** Arkadaşınla 6 karakterlik bir kodla aynı gruba katılırsın (grup oluşturmak ya da katılmak için hesap açıp giriş yapmak gerekir). Grup ekranında kodun **QR kodu** da gösterilir; arkadaşın Android'de kamerayla okutarak ya da masaüstünde QR içeren bir resmi seçerek tek dokunuşla katılabilir. "Eşleşme Ödevi Ekle" ile eklenen ödev gruptaki herkesin takvimine ve listesine düşer; yapılan düzenleme ve silmeler de eşitlenir. "Ödev Ekle" ile eklenenler sadece kendi cihazında kalır.
-- **Haftalık ders programı:** İstatistik ve Ayarlar ekranından ya da ödev formundaki "Ders programı" düğmesinden haftalık ders programı girilir (gün, ders saati 1–12, ders adı, isteğe bağlı derslik). Bir ders haftada birden fazla güne ve/veya aynı gün birden fazla saate eklenebilir; ders eklerken birden fazla saat seçilerek blok dersler tek seferde girilebilir. Aynı gün ve saatte farklı bir derse izin verilmez. Ödev eklerken ders adı seçildiğinde **teslim tarihi otomatik olarak o dersin bir sonraki gününe** ayarlanır (bugünden sonraki ilk ders günü; takvimden ileri bir gün seçilerek açıldıysa o gün ya da sonraki ders günü) ve teslim tarihinin altında **Bugün / Sonraki ders / Haftaya** hızlı seçenekleri çıkar (ör. Matematik Pazartesi ve Perşembe ise Pazartesi günü "Sonraki ders" Perşembe'yi, "Haftaya" gelecek haftaki Perşembe'yi seçer). Hızlı eklemede metinde açık tarih yoksa yine ders programındaki sonraki ders günü kullanılır. Takvim ve diğer ana ekranlarda bir günün dersleri üst üste aynı dersse "3-5. ders" gibi tek blokta gösterilir.
+- **Eşleşme (ortak ödev):** Arkadaşınla 6 karakterlik bir kodla aynı gruba katılırsın (grup oluşturmak ya da katılmak için hesap açıp giriş yapmak gerekir). Grup ekranında kodun **QR kodu** da gösterilir; arkadaşın Android'de kamerayla okutarak ya da masaüstünde QR içeren bir resmi seçerek tek dokunuşla katılabilir. "Eşleşme Ödevi Ekle" ile eklenen ödev gruptaki herkesin takvimine ve listesine düşer; yapılan düzenleme, silmeler ve eklenen fotoğraflar da eşitlenir. "Ödev Ekle" ile eklenenler sadece kendi cihazında kalır.
+- **Haftalık ders programı:** İstatistik ve Ayarlar ekranından ya da ödev formundaki "Ders programı" düğmesinden haftalık ders programı girilir (gün, ders saati 1–12, ders adı, isteğe bağlı derslik). Bir ders haftada birden fazla güne ve/veya aynı gün birden fazla saate eklenebilir; ders eklerken birden fazla saat seçilerek blok dersler tek seferde girilebilir. Aynı gün ve saatte farklı bir derse izin verilmez. Ödev eklerken ders adı seçildiğinde **teslim tarihi otomatik olarak o dersin bir sonraki gününe** ayarlanır (bugünden sonraki ilk ders günü; takvimden ileri bir gün seçilerek açıldıysa o gün ya da sonraki ders günü) ve teslim tarihinin altında **Bugün / Sonraki ders / Haftaya** hızlı seçenekleri çıkar (ör. Matematik Pazartesi ve Perşembe ise Pazartesi günü "Sonraki ders" Perşembe'yi, "Haftaya" gelecek haftaki Perşembe'yi seçer). Hızlı eklemede metinde açık tarih yoksa yine ders programındaki sonraki ders günü kullanılır. Takvim ve diğer ana ekranlarda bir günün dersleri üst üste aynı dersse "3-5. ders" gibi tek blokta gösterilir; program takvimde seçili günün altında da görünür.
 - **Ortak ders programı (eşleşme):** Eşleşme grubundayken ders programı gruptaki herkesle eşitlenir (`groups/{code}` belgesindeki `scheduleJson` alanı). Bir arkadaşının eklediği, düzenlediği ya da sildiği ders diğerlerine de yansır; silme kayıtlarıyla (tombstone) ve `updatedAt` ile son değişiklik kazanır. Böylece gruptaki arkadaşlar ödev eklerken aynı ders programından aynı teslim tarihi önerisini alır. Grup ekranında "Ortak ders programı" kartı bugünkü dersleri ve programdaki ders sayısını gösterir.
 - **Gruba özel dersler:** Maarif Modeli ders listesinde olmayan bir dersi, eşleşme grubunun ders listesine ekleyebilirsin. Eklenen ders gruptaki herkesin "Ödev Ekle" formunda öneri olarak görünür.
 - **Uygulama içi güncelleme:** Üst çubuktaki güncelleme simgesiyle açılan ekrandan GitHub'da yayınlanan yeni sürümler denetlenir. Güncelleme kaynağı olarak ana depo (`mustafacetinkol7070/ots`) ya da fork (`ege-kilavuz/ots`) seçilebilir; seçim cihazda `update.json` içinde saklanır. Android'de yeni APK indirilip kurulum ekranı açılır; masaüstünde sürüm sayfası açılır.
-- **Hesap ve bulut yedekleme:** Eşleşme sekmesinden e-posta ve şifreyle hesap oluşturulur ya da giriş yapılır. Kişisel ödevler, silme kayıtları ve eşleşme grubu bilgisi hesaba bağlı olarak Firestore'da yedeklenir; telefon ile bilgisayarda aynı hesapla giriş yapınca ödevler ve eşleşme geri gelir, uygulama silinip yeniden kurulsa da veriler kaybolmaz. Fotoğraflar cihazda kalır.
+- **Hesap ve bulut yedekleme:** Eşleşme sekmesinden e-posta ve şifreyle hesap oluşturulur ya da giriş yapılır. Kişisel ödevler, silme kayıtları ve eşleşme grubu bilgisi hesaba bağlı olarak Firestore'da yedeklenir; telefon ile bilgisayarda (ve web'de) aynı hesapla giriş yapınca ödevler ve eşleşme geri gelir, uygulama silinip yeniden kurulsa da veriler kaybolmaz. Fotoğraflar da sıkıştırılarak hesabınla eşitlenir.
 - **Çevrimdışı çalışma:** Ödevler cihazda saklanır. İnternet yokken eklenen ortak ödevler bağlantı gelince otomatik olarak eşitlenir.
 - **Tema ve kişiselleştirme:** Açık, koyu ve sistem teması; Mor, Okyanus, Orman, Gün Batımı, Gül ve Altın vurgu renkleri; canlı efektleri açıp kapatma. Seçimler **İstatistik ve Ayarlar** ekranından yapılır ve cihazda saklanır.
 - **Canlı karşılama ve ana ekran:** Uygulama ilk kez boş açıldığında karşılama kartı, animasyonlu kontrol listesi çizimi, tek dokunuşluk hızlı başlangıç önerileri, örnek ödevlerle deneme, hızlı vurgu rengi seçimi ve özellik kartları gösterilir. Ödevler olduğunda üstte saate göre karşılama, günlük ilerleme halkası, seri/ödev özetleri ve vurgu rengine uyumlu gradyanlı özet kartı yer alır.
@@ -30,14 +30,14 @@ Android telefon ve Windows bilgisayarda aynı kod tabanıyla çalışır.
 
 ## Teknolojiler
 
-- Kotlin 2.1 + Compose Multiplatform (Android ve Desktop/JVM) - Material 3 arayüz
+- Kotlin 2.1 + Compose Multiplatform (Android, Desktop/JVM, iOS ve Web/WasmJS) - Material 3 arayüz
 - kotlinx.serialization - JSON veri saklama ve senkronizasyon biçimi
-- OkHttp - Firebase REST API üzerinden eşleşme senkronizasyonu ve hesap yedeklemesi (Firebase Authentication + Cloud Firestore) ve GitHub Releases API üzerinden uygulama içi güncelleme denetimi/indirme
-- GitHub Actions - her push/PR'da masaüstü testleri, Android debug ve R8 ile karıştırılmış sürüm derlemesi; `main` dalına her push'ta sürüm otomatik ilerletilip kararlı, R8 ile küçültülmüş/karıştırılmış APK yayınlanır
+- OkHttp (Android/masaüstü) ve Ktor (iOS/Web) - Firebase REST API üzerinden eşleşme senkronizasyonu, hesap yedeklemesi (Firebase Authentication + Cloud Firestore) ve GitHub Releases API üzerinden uygulama içi güncelleme denetimi/indirme
+- GitHub Actions - her push/PR'da masaüstü testleri, Android debug ve R8 ile karıştırılmış sürüm derlemesi, iOS derlemesi ve Web (PWA) derlemesi; `main` dalına her push'ta sürüm otomatik ilerletilip kararlı, R8 ile küçültülmüş/karıştırılmış APK yayınlanır ve web sürümü GitHub Pages'e yayınlanır
 - Android: AlarmManager + NotificationManager (yerel bildirimler, günlük özet, erteleme), AppWidget (ana ekran widget'ı), ActivityResult (galeri/kamera, dosya seçme/kaydetme, konuşma tanıma), ML Kit metin tanıma, ZXing (QR kod üretme/okuma), FileProvider (fotoğraf ve güncelleme APK'sı)
 - Masaüstü: Swing/JFileChooser (fotoğraf/QR resmi seçimi), AWT panosu, Desktop.browse
 
-Tüm uygulama kodu `composeApp/src/jvmCommonMain` altındadır; platforma özel kısımlar (bildirim, fotoğraf seçici, giriş noktaları, pano) `androidMain` ve `desktopMain` altında ayrılmıştır.
+Uygulama kodu büyük ölçüde ortak `commonMain` altındadır; platforma özel kısımlar `jvmCommonMain` (Android + masaüstü), `androidMain`, `desktopMain`, `iosMain` ve `wasmJsMain` (web/PWA) altında tutulur.
 
 ## Eşleşme (Firebase) yapılandırması
 
@@ -46,7 +46,7 @@ Eşleşme ve hesap özellikleri uygulamayla birlikte gelen **ots-odev** Firebase
 Proje yapılandırması:
 
 - **Authentication:** Anonymous (anonim) ve **Email/Password** (e-posta/şifre) oturum açma etkin.
-- **Cloud Firestore:** `(default)` veritabanı `eur3` (Avrupa) konumunda, Spark (ücretsiz) planında. Güvenlik kuralları `firestore.rules` dosyasındaki güncel kurallardır (`groups/{code}` ve `users/{uid}`).
+- **Cloud Firestore:** `(default)` veritabanı `eur3` (Avrupa) konumunda, Spark (ücretsiz) planında. Güvenlik kuralları `firestore.rules` dosyasındaki güncel kurallardır (`groups/{code}`, `users/{uid}` ve fotoğraf alt koleksiyonları `groups/{code}/photos/{ad}`, `users/{uid}/photos/{ad}`). Fotoğraf eşitlemenin çalışması için bu kuralların Firebase Konsolu'ndan yeniden yayınlanması gerekir.
 - **Web uygulaması:** `OTS` adıyla kayıtlı; `projectId` ve `apiKey` `AppConstants.kt` içine gömülüdür.
 
 ### Sıfırdan Firebase kurulumu (yeni proje gerekirse)
@@ -58,7 +58,7 @@ Proje yapılandırması:
 3. **Build → Firestore Database → Create database** → konum `eur3` (europe-west) → Production mode → Create.
 4. **Firestore Database → Rules** sekmesine depodaki `firestore.rules` dosyasının tamamını yapıştır → **Publish** (CLI varsa `firebase deploy --only firestore:rules`; öncesinde `.firebaserc` içindeki `default` değerine proje kimliğini yaz).
 5. **⚙ Project settings → General → Your apps → Web (`</>`)** → takma ad `OTS` → Register app → açılan `firebaseConfig` içinden `projectId` ve `apiKey` değerlerini kopyala.
-6. Bu iki değeri `composeApp/src/jvmCommonMain/kotlin/com/example/proje/AppConstants.kt` içindeki `kFirebaseProjectId` ve `kFirebaseApiKey` sabitlerine yaz. Gömülü yapılandırma olmayan derlemelerde aynı bilgiler **Eşleşme** sekmesindeki kurulum ekranından da girilebilir.
+6. Bu iki değeri `composeApp/src/commonMain/kotlin/com/example/proje/AppConstants.kt` içindeki `kFirebaseProjectId` ve `kFirebaseApiKey` sabitlerine yaz. Gömülü yapılandırma olmayan derlemelerde aynı bilgiler **Eşleşme** sekmesindeki kurulum ekranından da girilebilir.
 
 Proje şu bileşenlerle yapılandırılmalıdır:
 
@@ -136,7 +136,7 @@ Eşleşme sekmesinin üstündeki hesap kartından e-posta ve şifreyle hesap olu
 - Kullanıcının adı, eşleşme grubu kodu ve gruba özel dersler hesaba yazılır. Başka bir cihazda ya da yeniden kurulumdan sonra giriş yapıldığında ödevler geri yüklenir, eşleşme grubuna otomatik katılınır ve grup ödevleri eşleşme senkronizasyonuyla tekrar çekilir.
 - Tokenlar `sync.json` içinde, hesap bilgisi ve silme kayıtları `account.json` içinde tutulur; şifre cihazda saklanmaz.
 - "Çıkış yap" kişisel ödevleri silmez; bir eşleşme grubundaysan çıkıştan önce gruptan ayrılır (ortak ödevler bu cihazdan silinir, arkadaşların etkilenmez) ve oturum anonime döner. Çıkıştan hemen önce bekleyen yerel değişiklikler buluta yedeklenmeye çalışılır.
-- Fotoğraf dosyaları buluta yüklenmez, cihazda kalır; başka cihazda fotoğraf görünmez.
+- Fotoğraflar da hesabınla eşitlenir: her fotoğraf sıkıştırılmış JPEG olarak `users/{uid}/photos/{ad}` alt koleksiyonuna yüklenir; başka cihazda aynı hesapla giriş yapınca indirilir. Yükleme için güncel `firestore.rules` içindeki `users/{uid}/photos` kuralının Firebase Konsolu'ndan yayınlanmış olması gerekir.
 - Firestore kurallarına `users/{uid}` bölümü eklenmemişse veya Email/Password kapalıysa hesap kartı Türkçe açıklayıcı hata gösterir.
 
 ## Güncelleme ve yayın otomasyonu
@@ -195,6 +195,34 @@ alınamadığı için `ios` işi otomatik PR/push kontrollerinde atlanır ve yal
 tetiklendiğinde (`workflow_dispatch`) çalışır (bloklamaz). iOS'ta APK güncellemesi yoktur; hesap/eşleşme senkronizasyonu
 ve tüm ödev özellikleri ortaktır.
 
+## Web (PWA)
+
+Uygulama aynı `commonMain` kodundan tarayıcı için de derlenir
+(`wasmJs` / Compose Multiplatform WebAssembly). Statik PWA dosyaları
+`wasmJsBrowserDistribution` göreviyle üretilir:
+
+```bash
+./gradlew :composeApp:wasmJsBrowserDistribution
+```
+
+Çıktı `composeApp/build/dist/wasmJs/productionExecutable` altındadır. CI bu paketi GitHub Pages'e yayınlar:
+`main` dalına her push sonrası ana depo için `https://mustafa-cetinkol.github.io/ots/`, fork'un `main`
+(ya da `web-pwa`) dalına push sonrası `https://ege-kilavuz.github.io/ots/` adresinde yayınlanır
+(Pages kaynağı **Settings → Pages → Source: GitHub Actions** olmalıdır; fork'ta bu ayar yapılmıştır).
+Telefonda ya da bilgisayarda bu adres açılınca tarayıcı menüsünden
+**"Uygulamayı yükle" / "Ana ekrana ekle"** ile uygulama gibi kurulabilir.
+
+Web sürümünde:
+
+- Ödevler, eşleşme grupları, hesap ve fotoğraf eşitleme Firebase üzerinden
+  çalışır (telefon/masaüstü ile aynı hesap).
+- Dosyalar (ayarlar, ödev verisi, fotoğraflar) tarayıcının `localStorage`
+  alanında tutulur; tarayıcı verisi temizlenirse cihazdaki yerel kopya silinir
+  (hesaba giriş yapıldıysa buluttan geri gelir).
+- Kamerayla QR okuma, sesli yazma, haftalık bildirimler ve APK güncellemesi
+  tarayıcıda desteklenmez; diğer özellikler ortaktır.
+- Fotoğraflar seçildiğinde sıkıştırılarak yerel depoya yazılır.
+
 ## Geliştirme
 
 Gradle 8.14.3 için JDK 21 gerekir (`JAVA_HOME` JDK 21 klasörüne ayarlanmalı ya da `-Dorg.gradle.java.home=<jdk21-yolu>` verilmeli). Android SDK yolu `local.properties` dosyasında (`sdk.dir=...`) belirtilir.
@@ -210,7 +238,7 @@ Gradle 8.14.3 için JDK 21 gerekir (`JAVA_HOME` JDK 21 klasörüne ayarlanmalı 
 
 ## Veri saklama
 
-Ödevler ve fotoğraflar cihazın belge klasörü altında `ots_data/` içinde tutulur (Android: uygulamanın kendi veri klasörü, Windows: `Belgeler\ots_data`). Eşleşme ayarları aynı klasördeki `sync.json`, güncelleme kaynağı `update.json`, indirilen güncellemeler `updates/` klasöründe, haftalık ders programı `schedule.json` dosyasında saklanır.
+Ödevler ve fotoğraflar cihazın belge klasörü altında `ots_data/` içinde tutulur (Android: uygulamanın kendi veri klasörü, Windows: `Belgeler\ots_data`, iOS: uygulamanın Belgeler klasörü, Web: tarayıcı `localStorage`). Eşleşme ayarları aynı klasördeki `sync.json`, güncelleme kaynağı `update.json`, indirilen güncellemeler `updates/` klasöründe, haftalık ders programı `schedule.json` dosyasında saklanır. Eklenen fotoğraflar tüm platformlarda sıkıştırılmış JPEG olarak saklanır ve hesap/eşleşme üzerinden diğer cihazlara eşitlenir.
 
 ## Lisans
 

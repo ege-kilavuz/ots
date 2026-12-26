@@ -32,6 +32,15 @@ kotlin {
         }
     }
 
+    wasmJs {
+        browser {
+            commonWebpackConfig {
+                outputFileName = "composeApp.js"
+            }
+        }
+        binaries.executable()
+    }
+
     sourceSets {
         // Tüm uygulama kodu (veri, servisler, arayüz) ortak `commonMain` içindedir.
         // JVM'e özgü yardımcılar (OkHttp, SecureRandom) `jvmCommonMain` içinde
@@ -89,6 +98,14 @@ kotlin {
         }
         listOf("iosX64Main", "iosArm64Main", "iosSimulatorArm64Main").forEach { name ->
             maybeCreate(name).dependsOn(iosMain)
+        }
+        val wasmJsMain by getting {
+            dependsOn(commonMain)
+            dependencies {
+                implementation(libs.ktor.client.core)
+                implementation(libs.ktor.client.js)
+                implementation(libs.kotlinx.browser)
+            }
         }
         val desktopTest by getting {
             dependencies {

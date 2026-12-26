@@ -242,8 +242,9 @@ class Homework(
     }
 
     /**
-     * Eşleşme grubuna gönderilen biçim. Tamamlanma durumu (`isDone`) ve
-     * fotoğraf herkeste ayrı kalsın diye bu biçime dahil edilmez.
+     * Eşleşme grubuna gönderilen biçim. Tamamlanma durumu (`isDone`) kişiye özel
+     * kalır; fotoğraf adı (`photoName`) paylaşılır ve grup fotoğraf deposu üzerinden
+     * diğer üyelere indirilir.
      */
     fun toSyncJson(): JsonObject = buildJsonObject {
         put("id", id)
@@ -251,6 +252,7 @@ class Homework(
         put("subject", subject)
         put("dueDate", dateKey(dueDate))
         put("note", note)
+        put("photoName", photoName?.let(::JsonPrimitive) ?: JsonNull)
         put("questions", buildJsonArray { questions.forEach { add(it.toJson()) } })
         put("reminders", buildJsonArray { reminders.forEach { add(it.toJson()) } })
         put("priority", priority.key)
@@ -280,19 +282,37 @@ class Homework(
         comments = remote.comments
         updatedAt = remote.updatedAt
         isDone = remote.isDone
-        // Yerel fotoğraf dosyası varsa koru; yoksa uzaktaki adı taşı (dosya bu cihazda olmayabilir).
-        if (photoName == null || !OtsFile(com.example.proje.platform.AppPaths.photosDir, photoName ?: "").exists()) {
+        // Fotoğraf adı uzak sürümde varsa (ya da null ile kaldırıldıysa) onu benimse;
+        // dosya bu cihazda yoksa eşitleme sırasında indirilir.
+        if (json.containsKey("photoName")) {
+            val old = photoName
             photoName = remote.photoName
+            if (old != null && old != remote.photoName) {
+                try {
+                    com.example.proje.platform.OtsFile(com.example.proje.platform.AppPaths.photosDir, old).delete()
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 
-    /** Sunucudan gelen daha yeni bir sürümü bu ödeve uygular. Yerel `isDone`, fotoğraf ve grup bilgisi korunur. */
+    /** Sunucudan gelen daha yeni bir sürümü bu ödeve uygular. Yerel `isDone` ve grup bilgisi korunur. */
     fun applySyncJson(json: JsonObject) {
         val remote = fromJson(json)
         title = remote.title
         subject = remote.subject
         dueDate = remote.dueDate
         note = remote.note
+        if (json.containsKey("photoName")) {
+            val old = photoName
+            photoName = remote.photoName
+            if (old != null && old != remote.photoName) {
+                try {
+                    com.example.proje.platform.OtsFile(com.example.proje.platform.AppPaths.photosDir, old).delete()
+                } catch (_: Exception) {
+                }
+            }
+        }
         questions = remote.questions
         reminders = remote.reminders
         addedBy = remote.addedBy

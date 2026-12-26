@@ -16,6 +16,7 @@ concurrency:
 jobs:
   build:
     name: Testler, Android APK derlemeleri ve sürüm yayını
+    if: github.repository == 'mustafa-cetinkol/ots'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -212,3 +213,46 @@ jobs:
           xcodebuild -project OTS.xcodeproj -scheme OTS -sdk iphonesimulator \
             -configuration Debug -destination 'generic/platform=iOS Simulator' \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
+
+  web:
+    name: Web (PWA) derlemesi
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu çek
+        uses: actions/checkout@v7
+
+      - name: JDK 21 kur
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Web (PWA) paketini üret
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :composeApp:wasmJsBrowserDistribution --console=plain --stacktrace
+
+      - name: Web dosyalarını Pages artefaktı olarak yükle
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: composeApp/build/dist/wasmJs/productionExecutable
+
+  deploy-web:
+    name: Web (PWA) GitHub Pages'e yayınla
+    needs: web
+    if: (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/web-pwa')) || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: GitHub Pages'i hazırla
+        uses: actions/configure-pages@v6
+
+      - name: GitHub Pages'e yayınla
+        id: deployment
+        uses: actions/deploy-pages@v5

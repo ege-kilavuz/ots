@@ -7,6 +7,7 @@ import com.example.proje.model.QuestionItem
 import com.example.proje.model.Reminder
 import com.example.proje.util.isoMillis
 import com.example.proje.util.parseDateKey
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -91,7 +92,7 @@ class HomeworkModelTest {
         )
         val json = hw.toSyncJson()
         assertNull(json["isDone"])
-        assertNull(json["photoName"])
+        assertEquals("img.jpg", (json["photoName"] as JsonPrimitive).content)
         assertNull(json["groupCode"])
         assertEquals("Fen ödevi", (json["title"] as JsonPrimitive).content)
         assertEquals("2026-12-25", (json["dueDate"] as JsonPrimitive).content)
@@ -100,7 +101,7 @@ class HomeworkModelTest {
     }
 
     @Test
-    fun applySyncJsonKeepsLocalFields() {
+    fun applySyncJsonAdoptsRemotePhotoAndKeepsCompletion() {
         val hw = Homework(
             id = "h1",
             title = "Eski başlık",
@@ -117,6 +118,7 @@ class HomeworkModelTest {
             subject = "Matematik",
             dueDate = parseDateKey("2026-12-22"),
             note = "Güncel not",
+            photoName = "uzak_foto.jpg",
             addedBy = "Ali",
             updatedAt = Instant.parse("2026-12-18T11:00:00Z"),
         ).toSyncJson()
@@ -127,7 +129,41 @@ class HomeworkModelTest {
         assertEquals("Ali", hw.addedBy)
         assertEquals(isoMillis(Instant.parse("2026-12-18T11:00:00Z")), isoMillis(hw.updatedAt))
         assertTrue(hw.isDone)
-        assertEquals("benim_foto.jpg", hw.photoName)
+        assertEquals("uzak_foto.jpg", hw.photoName)
         assertEquals("K7M2QX", hw.groupCode)
+    }
+
+    @Test
+    fun applySyncJsonKeepsLocalPhotoWhenRemoteOmitsKey() {
+        val hw = Homework(
+            id = "h1",
+            title = "Eski başlık",
+            subject = "Matematik",
+            dueDate = parseDateKey("2026-12-20"),
+            photoName = "benim_foto.jpg",
+            groupCode = "K7M2QX",
+        )
+        val remote = JsonObject(
+            Homework(
+                id = "h1",
+                title = "Yeni başlık",
+                subject = "Matematik",
+                dueDate = parseDateKey("2026-12-22"),
+                updatedAt = Instant.parse("2026-12-18T11:00:00Z"),
+            ).toSyncJson() - "photoName",
+        )
+        hw.applySyncJson(remote)
+        assertEquals("Yeni başlık", hw.title)
+        assertEquals("benim_foto.jpg", hw.photoName)
+    }
+
+    @Test
+    fun base64RoundTrip() {
+        val bytes = byteArrayOf(0, 1, 2, 3, 127, -128, -1, 42, 77)
+        val encoded = com.example.proje.util.base64Encode(bytes)
+        assertEquals("AAECA3+A/ypN", encoded)
+        assertTrue(bytes.contentEquals(com.example.proje.util.base64Decode(encoded)))
+        assertEquals("", com.example.proje.util.base64Encode(ByteArray(0)))
+        assertTrue(com.example.proje.util.base64Decode("").isEmpty())
     }
 }

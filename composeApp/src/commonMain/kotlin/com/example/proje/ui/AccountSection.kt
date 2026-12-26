@@ -116,7 +116,7 @@ internal fun AccountSection(
                 )
                 Text(
                     "Kişisel ödevlerin, eşleşme grubun ve grup kodun bu hesaba bağlıdır. " +
-                        "Telefonda ya da bilgisayarda aynı hesapla giriş yapınca geri gelir. Fotoğraflar cihazda kalır.",
+                        "Telefonda, bilgisayarda ya da web'de aynı hesapla giriş yapınca geri gelir. Fotoğraflar da sıkıştırılıp hesabınla eşitlenir.",
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 17.sp, color = scheme.onSurfaceVariant),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
