@@ -121,8 +121,11 @@ import com.example.proje.model.newId
 import com.example.proje.platform.recognizeTextFromImage
 import com.example.proje.platform.rememberPhotoPicker
 import com.example.proje.platform.rememberSpeechInputLauncher
+import com.example.proje.service.LessonDueSuggestionKind
 import com.example.proje.service.SyncException
 import com.example.proje.service.SyncService
+import com.example.proje.service.lessonDaysLabel
+import com.example.proje.service.lessonDueSuggestions
 import com.example.proje.service.parseQuickAdd
 import com.example.proje.service.resolveQuickAddDueDate
 import com.example.proje.util.dateOnly
@@ -858,9 +861,54 @@ fun HomeworkFormPage(
                     Icon(Icons.Outlined.EditCalendar, contentDescription = null, tint = scheme.onSurfaceVariant)
                 }
                 val scheduleSubject = subjectValue.trim()
-                val nextLessonDate = remember(schedule.version, scheduleSubject, baseToday, initialDate) {
-                    if (scheduleSubject.isEmpty()) null
-                    else schedule.suggestedDueDate(scheduleSubject, baseToday, initialDate)
+                val dueSuggestions = remember(schedule.version, scheduleSubject, baseToday) {
+                    if (scheduleSubject.isEmpty()) emptyList()
+                    else lessonDueSuggestions(schedule.all, scheduleSubject, baseToday)
+                }
+                val scheduleDaysLabel = remember(schedule.version, scheduleSubject) {
+                    if (scheduleSubject.isEmpty()) "" else lessonDaysLabel(schedule.all, scheduleSubject)
+                }
+                // Teslim tarihinin hemen altında ders programına göre hızlı seçenekler:
+                // Bugün (o gün ders varsa), Sonraki ders ve Haftaya.
+                if (dueSuggestions.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        for (suggestion in dueSuggestions) {
+                            val dayName = kDayNames.getOrElse(suggestion.date.dayOfWeek.value - 1) { "" }
+                            val dateLabel = "$dayName, ${suggestion.date.dayOfMonth} " +
+                                kMonthNames[suggestion.date.monthNumber - 1]
+                            val selected = dueDate == suggestion.date
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    dueDate = suggestion.date
+                                    dueDateAuto = suggestion.kind == LessonDueSuggestionKind.NEXT_LESSON
+                                },
+                                leadingIcon = if (selected) {
+                                    {
+                                        Icon(
+                                            Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                } else {
+                                    null
+                                },
+                                label = {
+                                    Text(
+                                        "${suggestion.label}: $dateLabel",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(2.dp))
                 }
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
@@ -878,32 +926,16 @@ fun HomeworkFormPage(
                                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
                             )
                         }
-                        Spacer(Modifier.weight(1f))
-                        if (nextLessonDate != null && dueDate != nextLessonDate) {
-                            TextButton(
-                                onClick = {
-                                    dueDate = nextLessonDate
-                                    dueDateAuto = true
-                                },
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                            ) {
-                                Text(
-                                    "Sonraki derse ayarla: ${formatShortDate(nextLessonDate)}",
-                                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
-                                )
-                            }
-                        }
                     }
-                    if (nextLessonDate != null && dueDate == nextLessonDate) {
+                    if (scheduleDaysLabel.isNotEmpty()) {
+                        val onLessonDay = dueSuggestions.any { it.date == dueDate }
                         Text(
-                            "Ders programına göre: $scheduleSubject • " +
-                                "${kDayNames.getOrElse(nextLessonDate.dayOfWeek.value - 1) { "" }}, " +
-                                formatShortDate(nextLessonDate),
+                            "$scheduleSubject ders günleri: $scheduleDaysLabel",
                             modifier = Modifier.padding(start = 6.dp, bottom = 2.dp),
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontSize = 12.sp,
-                                color = scheme.primary,
-                                fontWeight = FontWeight.W600,
+                                color = if (onLessonDay) scheme.primary else scheme.onSurfaceVariant,
+                                fontWeight = if (onLessonDay) FontWeight.W600 else FontWeight.Normal,
                             ),
                         )
                     }

@@ -6,13 +6,17 @@ import com.example.proje.data.ScheduleStore
 import com.example.proje.model.LessonSlot
 import com.example.proje.model.kMaxLessonPeriod
 import com.example.proje.platform.AppPaths
+import com.example.proje.service.LessonDueSuggestionKind
 import com.example.proje.service.autoDueDateForSubject
+import com.example.proje.service.groupLessonSlots
 import com.example.proje.service.lessonDaysLabel
+import com.example.proje.service.lessonDueSuggestions
 import com.example.proje.service.mergeGroupItems
 import com.example.proje.service.nextLessonDate
 import com.example.proje.service.normalizeLessonSubject
 import com.example.proje.service.parseQuickAdd
 import com.example.proje.service.resolveQuickAddDueDate
+import com.example.proje.service.sameLessonDayNextWeek
 import com.example.proje.service.slotsForDay
 import com.example.proje.service.slotsForSubject
 import com.example.proje.service.validateLessonSlot
@@ -25,6 +29,7 @@ import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -336,5 +341,114 @@ class ScheduleTest {
         assertEquals(listOf("a"), ScheduleStore.instance.all.map { it.id })
         assertEquals("Geometri", ScheduleStore.instance.all.single().subject)
         assertEquals(setOf("b", "c"), ScheduleStore.instance.syncTombstones.keys)
+    }
+
+    @Test
+    fun dueDateSuggestionsFollowLessonDays() {
+        val mathMonThu = listOf(
+            LessonSlot("m1", dayOfWeek = 1, period = 1, subject = "Matematik"),
+            LessonSlot("m2", dayOfWeek = 4, period = 1, subject = "Matematik"),
+        )
+        // Pazartesi (Matematik günü): Bugün, Sonraki ders (Perşembe), Haftaya (gelecek Perşembe).
+        val onMonday = lessonDueSuggestions(mathMonThu, "Matematik", monday)
+        assertEquals(
+            listOf(
+                LessonDueSuggestionKind.TODAY,
+                LessonDueSuggestionKind.NEXT_LESSON,
+                LessonDueSuggestionKind.NEXT_WEEK,
+            ),
+            onMonday.map { it.kind },
+        )
+        assertEquals(listOf(monday, thursday, thursday.plusDays(7)), onMonday.map { it.date })
+        assertEquals("Bugün", onMonday[0].label)
+        assertEquals("Sonraki ders", onMonday[1].label)
+        assertEquals("Haftaya", onMonday[2].label)
+
+        // Çarşamba: bugün ders yok; Sonraki ders Perşembe, Haftaya gelecek Perşembe.
+        val onWednesday = lessonDueSuggestions(mathMonThu, "MATEMATİK", wednesday)
+        assertEquals(
+            listOf(LessonDueSuggestionKind.NEXT_LESSON, LessonDueSuggestionKind.NEXT_WEEK),
+            onWednesday.map { it.kind },
+        )
+        assertEquals(thursday, onWednesday[0].date)
+        assertEquals(thursday.plusDays(7), onWednesday[1].date)
+
+        // Cuma: sonraki ders Pazartesi, Haftaya bir hafta sonraki Pazartesi.
+        val friday = monday.plusDays(4)
+        val onFriday = lessonDueSuggestions(mathMonThu, "Matematik", friday)
+        assertEquals(
+            listOf(LessonDueSuggestionKind.NEXT_LESSON, LessonDueSuggestionKind.NEXT_WEEK),
+            onFriday.map { it.kind },
+        )
+        assertEquals(monday.plusDays(7), onFriday[0].date)
+        assertEquals(monday.plusDays(14), onFriday[1].date)
+
+        // Pazar: sonraki ders Pazartesi; Haftaya onun bir hafta sonrası.
+        val sunday = monday.plusDays(6)
+        val onSunday = lessonDueSuggestions(mathMonThu, "Matematik", sunday)
+        assertEquals(2, onSunday.size)
+        assertEquals(monday.plusDays(7), onSunday[0].date)
+        assertEquals(monday.plusDays(14), onSunday[1].date)
+
+        // Tek günlü ders: sonraki dersle haftaya seçeneği aynı günün bir hafta arayla hâli.
+        val onlyFriday = listOf(LessonSlot("f", dayOfWeek = 5, period = 1, subject = "Kimya"))
+        val fridayChems = lessonDueSuggestions(onlyFriday, "Kimya", tuesday)
+        assertEquals(listOf(friday, friday.plusDays(7)), fridayChems.map { it.date })
+
+        // Programda olmayan ders ya da boş ders adı: öneri yok.
+        assertTrue(lessonDueSuggestions(mathMonThu, "Kimya", monday).isEmpty())
+        assertTrue(lessonDueSuggestions(mathMonThu, "", monday).isEmpty())
+
+        // Yardımcı fonksiyon: sonraki dersin haftaya karşılığı.
+        assertEquals(thursday.plusDays(7), sameLessonDayNextWeek(mathMonThu, "Matematik", monday))
+        assertEquals(monday.plusDays(14), sameLessonDayNextWeek(mathMonThu, "Matematik", friday))
+        assertNull(sameLessonDayNextWeek(mathMonThu, "Kimya", monday))
+    }
+
+    @Test
+    fun groupLessonSlotsMergesConsecutiveSameSubject() {
+        val daySlots = listOf(
+            LessonSlot("a", dayOfWeek = 1, period = 1, subject = "Matematik", room = "A-101"),
+            LessonSlot("b", dayOfWeek = 1, period = 2, subject = "Matematik", room = "A-101"),
+            LessonSlot("c", dayOfWeek = 1, period = 3, subject = "Matematik", room = "A-101"),
+            LessonSlot("d", dayOfWeek = 1, period = 4, subject = "Fizik", room = "Lab"),
+            LessonSlot("e", dayOfWeek = 1, period = 5, subject = "Matematik", room = "A-101"),
+            LessonSlot("f", dayOfWeek = 1, period = 7, subject = "matematik", room = "A-101"),
+        )
+        val blocks = groupLessonSlots(daySlots)
+        assertEquals(4, blocks.size)
+
+        // 1-3. saatler aynı ders: "1-3. ders" bloğu.
+        val first = blocks[0]
+        assertEquals("Matematik", first.subject)
+        assertEquals("A-101", first.room)
+        assertEquals(1, first.startPeriod)
+        assertEquals(3, first.endPeriod)
+        assertEquals(3, first.periodCount)
+        assertTrue(first.isRange)
+        assertEquals("1-3", first.periodSpan)
+        assertEquals("1-3. ders", first.periodLessonLabel)
+        assertEquals("1-3. Matematik", first.summaryLabel)
+
+        // Tek saat: aralık değil.
+        val physics = blocks[1]
+        assertEquals("Fizik", physics.subject)
+        assertFalse(physics.isRange)
+        assertEquals("4. ders", physics.periodLessonLabel)
+        assertEquals("4. Fizik", physics.summaryLabel)
+
+        // Aynı ders ama ardışık olmayan saatler ayrı bloklarda kalır.
+        assertEquals("5. ders", blocks[2].periodLessonLabel)
+        assertEquals("7. ders", blocks[3].periodLessonLabel)
+        assertEquals("matematik", blocks[3].subject)
+
+        // Farklı derslikteki ardışık aynı ders ayrı blok olur.
+        val differentRooms = listOf(
+            LessonSlot("r1", dayOfWeek = 2, period = 1, subject = "Kimya", room = "Lab 1"),
+            LessonSlot("r2", dayOfWeek = 2, period = 2, subject = "Kimya", room = "Lab 2"),
+        )
+        assertEquals(2, groupLessonSlots(differentRooms).size)
+
+        assertTrue(groupLessonSlots(emptyList()).isEmpty())
     }
 }
